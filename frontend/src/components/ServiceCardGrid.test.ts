@@ -10,6 +10,7 @@ const service = (overrides: Partial<AdminService>): AdminService => ({
   name: "OCR",
   description: "",
   queue: "ocr",
+  type: "celery",
   tasks: [],
   aliveInstances: 2,
   silentInstances: 1,
@@ -40,7 +41,7 @@ describe("ServiceCardGrid", () => {
       global: { stubs },
     });
 
-    expect(wrapper.text()).toContain("Queue ocr");
+    expect(wrapper.text()).toContain("Queue ocr · Celery");
     expect(wrapper.text().match(/Queue/g)).toHaveLength(1);
   });
 

@@ -7,6 +7,7 @@ import {
 } from "@/composables/useAdminServices";
 import { PAGE_SIZE } from "@/composables/useGroups";
 import { apiFetch } from "@/utils/api";
+import type { ServiceType } from "@/utils/serviceType";
 
 // The services the caller may use, through the groups they belong to
 // (see GET /api/services/mine in backend/app/routers/services.py).
@@ -15,6 +16,7 @@ export interface MyService {
   id: string;
   name: string;
   description: string;
+  type: ServiceType;
   status: ServiceStatus;
   tasks: TaskDefinition[];
   // Names of the caller's groups that give access to it.
@@ -36,6 +38,7 @@ export function useMyServices() {
         id: s.id as string,
         name: s.name as string,
         description: s.description as string,
+        type: s.type as ServiceType,
         status: s.status as ServiceStatus,
         tasks: (s.tasks as Record<string, unknown>[]).map(mapTaskDefinition),
         groups: s.groups as string[],

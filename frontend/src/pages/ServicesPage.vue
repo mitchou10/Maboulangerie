@@ -10,6 +10,7 @@ import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
 import { useAuth } from "@/composables/useAuth";
 import { PAGE_SIZE } from "@/composables/useGroups";
 import { useMyServices } from "@/composables/useMyServices";
+import { SERVICE_TYPE_LABELS } from "@/utils/serviceType";
 
 const { isAdmin } = useAuth();
 const { myServices, total, loading, fetchMine } = useMyServices();
@@ -39,6 +40,7 @@ onMounted(() => {
               <div class="fr-card__content">
                 <h3 class="fr-card__title">{{ service.name }}</h3>
                 <p v-if="service.description" class="fr-card__desc">{{ service.description }}</p>
+                <p class="fr-card__detail">Type : {{ SERVICE_TYPE_LABELS[service.type] }}</p>
                 <details v-if="service.tasks.length > 0" class="fr-mb-1w">
                   <summary>
                     {{ service.tasks.length }} tâche{{ service.tasks.length > 1 ? "s" : "" }} (JSON Schema)

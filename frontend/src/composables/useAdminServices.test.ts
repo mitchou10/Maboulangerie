@@ -7,6 +7,7 @@ const rawService = (overrides: Record<string, unknown> = {}) => ({
   name: "OCR",
   description: "texte",
   queue: "ocr",
+  type: "simple",
   tasks: [
     {
       name: "read",

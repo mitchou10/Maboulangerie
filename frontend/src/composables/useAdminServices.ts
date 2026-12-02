@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 
 import { type Paginated, PAGE_SIZE } from "@/composables/useGroups";
 import { apiFetch } from "@/utils/api";
+import type { ServiceType } from "@/utils/serviceType";
 
 // Registry of services (workers) - platform admin only, see backend/app/routers/admin_services.py.
 // A service appears when a worker registers for it; nobody sets how many instances it has. It is
@@ -37,6 +38,7 @@ export interface AdminService {
   // La queue que consomment ses workers ; elle n'appartient qu'à ce service. null tant qu'aucun
   // worker n'en a déclaré.
   queue: string | null;
+  type: ServiceType;
   // Les tâches que ses workers ont déclarées, chacune avec son contrat en JSON Schema.
   tasks: TaskDefinition[];
   aliveInstances: number;
@@ -96,6 +98,7 @@ function mapService(raw: Raw): AdminService {
     name: raw.name as string,
     description: raw.description as string,
     queue: raw.queue as string | null,
+    type: raw.type as ServiceType,
     tasks: (raw.tasks as Raw[]).map(mapTaskDefinition),
     aliveInstances: raw.alive_instances as number,
     silentInstances: raw.silent_instances as number,

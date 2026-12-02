@@ -1,7 +1,7 @@
 import jsonschema
 import pytest
 
-from app.ocr import INPUT_SCHEMA, OUTPUT_SCHEMA, PARAMS_SCHEMA, run_ocr
+from app.ocr import INPUT_SCHEMA, OUTPUT_SCHEMA, PARAMS_SCHEMA, UnreadableDocument, run_ocr
 
 
 def test_the_result_satisfies_the_declared_output_schema() -> None:
@@ -45,3 +45,8 @@ def test_progress_is_reported_after_each_page() -> None:
 def test_the_declared_input_and_params_schemas(schema: dict, value: dict, valid: bool) -> None:
     validator = jsonschema.Draft202012Validator(schema)
     assert validator.is_valid(value) is valid
+
+
+def test_a_corrupt_document_fails() -> None:
+    with pytest.raises(UnreadableDocument, match="scans/corrupt-1.pdf"):
+        run_ocr("scans/corrupt-1.pdf", step_seconds=0)

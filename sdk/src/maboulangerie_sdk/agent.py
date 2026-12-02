@@ -1,0 +1,149 @@
+"""The agent a worker runs: registers its instance, then heartbeats until it stops.
+
+It never raises into the worker: an unreachable backend, a refused key or a 5xx is logged and
+retried at the next beat. A worker keeps doing its job whether or not the registry is reachable.
+"""
+
+import logging
+import os
+import threading
+
+import httpx
+
+logger = logging.getLogger("maboulangerie_sdk")
+
+URL_ENV = "MABOULANGERIE_URL"
+API_KEY_ENV = "MABOULANGERIE_API_KEY"
+SERVICE_ENV = "MABOULANGERIE_SERVICE"
+DEFAULT_INTERVAL_SECONDS = 30.0
+REQUEST_TIMEOUT_SECONDS = 10.0
+
+
+class ServiceAgent:
+    """One per worker process.
+
+    ``service`` is the name of the service this worker is an instance of: the backend creates the
+    service the first time one registers, and gives each instance its id. ``url``, ``api_key`` and
+    ``service`` default to ``MABOULANGERIE_URL``, ``MABOULANGERIE_API_KEY`` and
+    ``MABOULANGERIE_SERVICE``. The key is a worker key made in the administration (it may be
+    limited to one service name).
+    """
+
+    def __init__(
+        self,
+        *,
+        service: str | None = None,
+        description: str = "",
+        url: str | None = None,
+        api_key: str | None = None,
+        version: str = "",
+        info: dict | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        service = service or os.environ.get(SERVICE_ENV)
+        url = url or os.environ.get(URL_ENV)
+        api_key = api_key or os.environ.get(API_KEY_ENV)
+        if not url or not api_key or not service:
+            raise ValueError(
+                f"{URL_ENV}, {API_KEY_ENV} and a service name ({SERVICE_ENV}) are required"
+            )
+        self.service = service
+        self.description = description
+        self.version = version
+        self.info = info or {}
+        # Given by the backend when this instance registers; None until then.
+        self.instance_id: str | None = None
+        self.interval = DEFAULT_INTERVAL_SECONDS
+        self._registered = False
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._http = httpx.Client(
+            base_url=url.rstrip("/") + "/api/registry",
+            headers={"X-API-Key": api_key},
+            timeout=REQUEST_TIMEOUT_SECONDS,
+            transport=transport,
+        )
+
+    @property
+    def registered(self) -> bool:
+        return self._registered
+
+    def start(self) -> None:
+        """Registers (best effort) and starts the heartbeat thread. Safe to call twice."""
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self.tick()
+        self._thread = threading.Thread(
+            target=self._run, name="maboulangerie-heartbeat", daemon=True
+        )
+        self._thread.start()
+
+    def stop(self) -> None:
+        """Stops the heartbeat and tells the backend this instance is gone."""
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=REQUEST_TIMEOUT_SECONDS)
+            self._thread = None
+        if self._registered and self.instance_id:
+            self._call("DELETE", f"/instances/{self.instance_id}")
+            self._registered = False
+        self._http.close()
+
+    def tick(self) -> None:
+        """One step: register if we are not, otherwise heartbeat (and register again if the
+        backend forgot us)."""
+        if not self._registered:
+            self._register()
+            return
+        response = self._call("POST", "/heartbeat", json={"instance_id": self.instance_id})
+        if response is None:
+            return
+        if response.status_code == 404:
+            logger.info("Instance %s unknown to the backend: registering again", self.instance_id)
+            self._registered = False
+            self._register()
+        elif not response.is_success:
+            self._log_failure("heartbeat", response)
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval):
+            self.tick()
+
+    def _register(self) -> None:
+        response = self._call(
+            "POST",
+            "/register",
+            json={
+                "service": self.service,
+                "description": self.description,
+                # Only set once the backend gave one: lets it take the same instance back.
+                "instance_id": self.instance_id,
+                "version": self.version,
+                "info": self.info,
+            },
+        )
+        if response is None:
+            return
+        if not response.is_success:
+            self._log_failure("registration", response)
+            return
+        body = response.json()
+        self._registered = True
+        self.instance_id = body["instance_id"]
+        self.interval = float(body.get("heartbeat_interval_seconds", DEFAULT_INTERVAL_SECONDS))
+        logger.info(
+            "Registered as instance %s of service %s", self.instance_id, body.get("service")
+        )
+
+    def _call(self, method: str, path: str, **kwargs) -> httpx.Response | None:
+        try:
+            return self._http.request(method, path, **kwargs)
+        except httpx.HTTPError as error:
+            logger.warning("Maboulangerie backend unreachable (%s %s): %s", method, path, error)
+            return None
+
+    @staticmethod
+    def _log_failure(what: str, response: httpx.Response) -> None:
+        hint = " - check MABOULANGERIE_API_KEY" if response.status_code == 401 else ""
+        logger.warning("Backend refused the %s (HTTP %s)%s", what, response.status_code, hint)

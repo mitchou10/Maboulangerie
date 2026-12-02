@@ -426,3 +426,219 @@ async def test_what_a_task_carries_is_encrypted_in_the_database(
     for stored in (*row, log):
         assert stored.startswith("enc:v1:")
         assert "secret" not in stored and "scans/a.pdf" not in stored
+
+
+# --- the dashboard ----------------------------------------------------------------------------
+
+
+async def _finish(client: httpx.AsyncClient, service: dict, task: dict, how: str) -> None:
+    base, headers = f"/api/registry/tasks/{task['id']}", service["headers"]
+    if how == "pending":
+        return
+    await client.post(f"{base}/start", headers=headers)
+    if how == "succeeded":
+        await client.post(f"{base}/complete", json={"output": {"pages": []}}, headers=headers)
+    elif how == "failed":
+        await client.post(f"{base}/fail", json={"error": "boom"}, headers=headers)
+
+
+async def _tasks_in_states(client: httpx.AsyncClient, service: dict, person: str, *states: str):
+    created = []
+    for state in states:
+        sign_in_as(person, is_admin=True)
+        task = (await _create(client, service)).json()
+        await _finish(client, service, task, state)
+        created.append(task)
+    sign_in_as(person, is_admin=True)
+    return created
+
+
+async def test_the_dashboard_of_someone_with_no_task_is_empty(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    sign_in_as(_email("nobody"), is_admin=False)
+    stats = (await client.get("/api/tasks/stats", params={"days": 5})).json()
+
+    assert stats["total"] == 0
+    assert stats["by_status"] == {"pending": 0, "running": 0, "succeeded": 0, "failed": 0}
+    assert (stats["success_rate"], stats["average_duration_seconds"]) == (None, None)
+    assert len(stats["timeline"]) == 5
+    assert all(day["total"] == 0 for day in stats["timeline"])
+    assert (stats["services"], stats["recent_failures"]) == ([], [])
+
+
+async def test_the_dashboard_counts_states_rate_services_and_failures(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    person = _email("admin")
+    _, failed, *_ = await _tasks_in_states(
+        client, service, person, "succeeded", "failed", "running", "pending"
+    )
+
+    stats = (await client.get("/api/tasks/stats")).json()
+
+    assert stats["total"] == 4
+    assert stats["by_status"] == {"pending": 1, "running": 1, "succeeded": 1, "failed": 1}
+    assert stats["success_rate"] == 0.5  # finished tasks only
+    assert stats["average_duration_seconds"] is not None
+    [row] = stats["services"]
+    assert (row["service_name"], row["total"], row["running"], row["failed"]) == (
+        service["name"],
+        4,
+        1,
+        1,
+    )
+    # The same, task by task: what was used, how often it failed.
+    [kind] = stats["tasks"]
+    assert (kind["service_name"], kind["task_name"]) == (service["name"], "read")
+    assert (kind["total"], kind["succeeded"], kind["failed"], kind["in_progress"]) == (4, 1, 1, 2)
+    assert kind["error_rate"] == 0.5
+    assert kind["average_duration_seconds"] is not None
+    assert kind["max_duration_seconds"] >= kind["average_duration_seconds"]
+    assert row["succeeded"] == 1 and row["p95_duration_seconds"] is not None
+    assert [t["id"] for t in stats["recent_failures"]] == [failed["id"]]
+    assert stats["recent_failures"][0]["error"] == "boom"
+    # Today, and only today, has activity.
+    assert [d["total"] for d in stats["timeline"]] == [0] * 6 + [4]
+    assert (stats["timeline"][-1]["succeeded"], stats["timeline"][-1]["failed"]) == (1, 1)
+
+
+async def test_the_dashboard_durations(
+    client: httpx.AsyncClient, session: AsyncSession, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    person = _email("admin")
+    tasks = await _tasks_in_states(client, service, person, "succeeded", "succeeded")
+    for task, seconds in zip(tasks, (2, 4), strict=True):
+        await session.execute(
+            text(
+                "update tasks set started_at = now() - make_interval(secs => :s + 10), "
+                "finished_at = now() - interval '10 seconds' where id = :id"
+            ),
+            {"s": seconds, "id": task["id"]},
+        )
+    await session.commit()
+
+    stats = (await client.get("/api/tasks/stats")).json()
+
+    assert stats["average_duration_seconds"] == pytest.approx(3, abs=0.01)
+    assert stats["p95_duration_seconds"] == pytest.approx(3.9, abs=0.01)
+    assert stats["services"][0]["average_duration_seconds"] == pytest.approx(3, abs=0.01)
+
+
+async def test_the_dashboard_covers_the_asked_period_day_by_day(
+    client: httpx.AsyncClient, session: AsyncSession, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    person = _email("admin")
+    recent, old, ancient = await _tasks_in_states(
+        client, service, person, "succeeded", "failed", "succeeded"
+    )
+    for task, days_ago in ((recent, 0), (old, 2), (ancient, 30)):
+        await session.execute(
+            text("update tasks set created_at = now() - make_interval(days => :d) where id = :id"),
+            {"d": days_ago, "id": task["id"]},
+        )
+    await session.commit()
+
+    week = (await client.get("/api/tasks/stats", params={"days": 7})).json()
+    month = (await client.get("/api/tasks/stats", params={"days": 60})).json()
+
+    assert week["total"] == 2  # the one from 30 days ago is out of the period
+    assert [d["total"] for d in week["timeline"]] == [0, 0, 0, 0, 1, 0, 1]
+    assert [d["failed"] for d in week["timeline"]][4] == 1
+    assert month["total"] == 3 and len(month["timeline"]) == 60
+    assert [d["day"] for d in week["timeline"]] == sorted(d["day"] for d in week["timeline"])
+
+
+async def test_each_person_sees_only_their_own_tasks_unless_admin_asks_for_all(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    mine, other = _email("admin"), _email("admin")
+    await _tasks_in_states(client, service, other, "succeeded", "succeeded")
+    await _tasks_in_states(client, service, mine, "failed")
+
+    assert (await client.get("/api/tasks/stats")).json()["total"] == 1
+    everyone = (await client.get("/api/tasks/stats", params={"scope": "all"})).json()
+    assert everyone["total"] >= 3
+
+    baker = _email("baker")
+    sign_in_as(baker, is_admin=False)
+    assert (await client.get("/api/tasks/stats", params={"scope": "all"})).status_code == 403
+    assert (await client.get("/api/tasks/stats")).json()["total"] == 0
+
+
+async def test_the_dashboard_period_is_bounded(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    sign_in_as(_email("baker"), is_admin=False)
+    for days in (0, 91):
+        assert (await client.get("/api/tasks/stats", params={"days": days})).status_code == 422
+    assert (await client.get("/api/tasks/stats", params={"scope": "bogus"})).status_code == 422
+
+
+async def test_the_dashboard_tells_the_tasks_of_a_service_apart(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    person = _email("admin")
+    sign_in_as(person, is_admin=True)
+    for name, state in (("read", "succeeded"), ("read", "failed"), ("classify", "succeeded")):
+        task = (await _create(client, service, name)).json()
+        await _finish(client, service, task, state)
+        sign_in_as(person, is_admin=True)
+
+    stats = (await client.get("/api/tasks/stats")).json()
+
+    by_name = {k["task_name"]: k for k in stats["tasks"]}
+    assert (by_name["read"]["total"], by_name["read"]["failed"]) == (2, 1)
+    assert (by_name["classify"]["total"], by_name["classify"]["error_rate"]) == (1, 0.0)
+    assert [k["task_name"] for k in stats["tasks"]] == ["read", "classify"]  # most used first
+    assert stats["services"][0]["total"] == 3  # the service adds its tasks up
+
+
+async def test_an_admin_lists_the_tasks_of_a_service_whoever_asked(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    other = await _service(client)
+    first, second = _email("admin"), _email("admin")
+    await _tasks_in_states(client, service, first, "succeeded")
+    mine = await _tasks_in_states(client, service, second, "failed")
+    sign_in_as(second, is_admin=True)
+    await _create(client, service, "classify")
+    await _create(client, other)
+
+    sign_in_as(second, is_admin=True)
+    own = (await client.get("/api/tasks", params={"service_id": service["id"]})).json()
+    everyone = (
+        await client.get("/api/tasks", params={"service_id": service["id"], "scope": "all"})
+    ).json()
+    assert own["total"] == 2  # the ones this admin asked for
+    assert everyone["total"] == 3  # plus the other admin's
+    assert all(t["service_id"] == service["id"] for t in everyone["items"])
+    assert "input" not in everyone["items"][0]
+
+    by_task = (
+        await client.get(
+            "/api/tasks",
+            params={"service_id": service["id"], "scope": "all", "task_name": "CLASSIFY"},
+        )
+    ).json()
+    assert [t["task_name"] for t in by_task["items"]] == ["classify"]
+    failed = (
+        await client.get(
+            "/api/tasks", params={"service_id": service["id"], "scope": "all", "status": "failed"}
+        )
+    ).json()
+    assert [t["id"] for t in failed["items"]] == [mine[0]["id"]]
+
+
+async def test_only_an_admin_can_list_everyones_tasks(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    sign_in_as(_email("baker"), is_admin=False)
+    assert (await client.get("/api/tasks", params={"scope": "all"})).status_code == 403
+    assert (await client.get("/api/tasks", params={"scope": "bogus"})).status_code == 422

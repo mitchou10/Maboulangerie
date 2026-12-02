@@ -177,7 +177,8 @@ de groupe) ; chacun ne voit que ses tâches, un admin plateforme peut ouvrir n'i
 | Méthode | Route | Rôle |
 | --- | --- | --- |
 | POST | `/api/services/{id}/tasks/{nom}` | `{input, params}`, validés contre `input_schema` / `params_schema` de cette tâche (422 sinon) ; 404 si le service n'a pas de tâche de ce nom |
-| GET | `/api/tasks` | Mes tâches, récentes d'abord (filtres `service_id`, `status`), sans les données |
+| GET | `/api/tasks` | Mes tâches, récentes d'abord (filtres `service_id`, `task_name`, `status`; `scope=all` réservé à l'admin : les tâches de tous), sans les données |
+| GET | `/api/tasks/stats` | Tableau de bord (`days` 1-90, `scope=mine\|all`, `all` réservé à l'admin) : tâches par état, taux de réussite, durées moyenne / p95, activité par jour, usage par service **et par tâche** (utilisations, erreurs, taux d'erreur, durée moyenne / p95 / max) et derniers échecs |
 | GET | `/api/tasks/{id}` | État, progression (0-100), `created_at` / `started_at` / `finished_at`, entrée, paramètres, sortie, erreur |
 | GET | `/api/tasks/{id}/logs` | Les logs du worker, dans l'ordre, paginés |
 

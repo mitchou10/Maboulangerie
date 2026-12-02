@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.3.0-rc.1](https://github.com/mitchou10/Maboulangerie/compare/v0.3.0-rc...v0.3.0-rc.1) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([8ef7736](https://github.com/mitchou10/Maboulangerie/commit/8ef773644cb208cfbf9108d2425eae613926116e))
+* **backend:** add a services registry with worker keys and group access ([2f4ec4a](https://github.com/mitchou10/Maboulangerie/commit/2f4ec4ae71033c13e33fe34810acfb54bdab467d))
+* **backend:** add group rate limits and paginate group lists ([2ee692e](https://github.com/mitchou10/Maboulangerie/commit/2ee692e37cb50139f12f865abe3c19d6d9ecb750))
+* **backend:** tasks dashboard stats, and scope/task_name filters on the task list ([41b0d9d](https://github.com/mitchou10/Maboulangerie/commit/41b0d9d31098e63172702d909d2aca42c709586e))
+* **frontend:** add services and worker keys pages ([4a74008](https://github.com/mitchou10/Maboulangerie/commit/4a740087642ec3e6811273339be57afed08bc82a))
+* **frontend:** available tasks of a service as paginated cards with a curl example ([33f1361](https://github.com/mitchou10/Maboulangerie/commit/33f1361e193677c1de652c1e90f5a7cb3d402d21))
+* **frontend:** paginated task runs and their logs in the service modal ([1d75752](https://github.com/mitchou10/Maboulangerie/commit/1d757522073de799b86fc31e70b6cbe4458ccf70))
+* **frontend:** show groups as paginated cards with a members modal ([d7eb3ca](https://github.com/mitchou10/Maboulangerie/commit/d7eb3ca10e2b67e960ccea18646420b801742b82))
+* **frontend:** show tasks as paginated cards with a detail window ([9a960a1](https://github.com/mitchou10/Maboulangerie/commit/9a960a13187927f1484c5b6e37c802c0eb9d7fb5))
+* **frontend:** tasks dashboard with usage, durations and errors per task and service ([e2191e9](https://github.com/mitchou10/Maboulangerie/commit/e2191e9df3b0c00829b2f0008e30d4c8a2f0ef42))
+* run tasks on services, with progress, logs and encrypted data ([6fc8fbd](https://github.com/mitchou10/Maboulangerie/commit/6fc8fbdb3b7b40cbc1f2d3481664b0b72808d866))
+* **sdk:** add maboulangerie-sdk so workers register and send heartbeats ([1d86582](https://github.com/mitchou10/Maboulangerie/commit/1d865822f74a216845c6891561726aa028e10f62))
+* services declare their input and output as JSON Schema ([1ff332d](https://github.com/mitchou10/Maboulangerie/commit/1ff332dd86a1761d1692c0496d2d9e60fd7d4851))
+* **worker-ocr:** fail on an unreadable document to simulate errors ([4571257](https://github.com/mitchou10/Maboulangerie/commit/457125751bea50ef053ddc1a3629bf5900058e39))
+* **worker:** register the OCR worker with the backend and build it with the SDK ([4eefab8](https://github.com/mitchou10/Maboulangerie/commit/4eefab87efae9feadadbdd8ae085f39a0054fa52))
+* workers declare the tasks of their service, each with its own contract ([c92e27a](https://github.com/mitchou10/Maboulangerie/commit/c92e27a62f3ab1bc8d8a35175511199596600ee0))
+
+
+### Bug Fixes
+
+* no seeded service, a worker service in compose, clearer wrong-key error ([3c34152](https://github.com/mitchou10/Maboulangerie/commit/3c34152d60b27c2ebe4ca4d3fe53e45c6861eb9e))
+
 ## [0.3.0-rc](https://github.com/mitchou10/Maboulangerie/compare/v0.2.0...v0.3.0-rc) (2026-12-02)
 
 

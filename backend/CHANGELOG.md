@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0-rc.1](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.3.0-rc...backend-v0.3.0-rc.1) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([8ef7736](https://github.com/mitchou10/Maboulangerie/commit/8ef773644cb208cfbf9108d2425eae613926116e))
+* **backend:** add a services registry with worker keys and group access ([2f4ec4a](https://github.com/mitchou10/Maboulangerie/commit/2f4ec4ae71033c13e33fe34810acfb54bdab467d))
+* **backend:** add group rate limits and paginate group lists ([2ee692e](https://github.com/mitchou10/Maboulangerie/commit/2ee692e37cb50139f12f865abe3c19d6d9ecb750))
+* **backend:** tasks dashboard stats, and scope/task_name filters on the task list ([41b0d9d](https://github.com/mitchou10/Maboulangerie/commit/41b0d9d31098e63172702d909d2aca42c709586e))
+* run tasks on services, with progress, logs and encrypted data ([6fc8fbd](https://github.com/mitchou10/Maboulangerie/commit/6fc8fbdb3b7b40cbc1f2d3481664b0b72808d866))
+* services declare their input and output as JSON Schema ([1ff332d](https://github.com/mitchou10/Maboulangerie/commit/1ff332dd86a1761d1692c0496d2d9e60fd7d4851))
+* workers declare the tasks of their service, each with its own contract ([c92e27a](https://github.com/mitchou10/Maboulangerie/commit/c92e27a62f3ab1bc8d8a35175511199596600ee0))
+
+
+### Bug Fixes
+
+* no seeded service, a worker service in compose, clearer wrong-key error ([3c34152](https://github.com/mitchou10/Maboulangerie/commit/3c34152d60b27c2ebe4ca4d3fe53e45c6861eb9e))
+
 ## [0.3.0-rc](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.2.0...backend-v0.3.0-rc) (2026-12-02)
 
 

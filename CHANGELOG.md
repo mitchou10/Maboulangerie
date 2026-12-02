@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/mitchou10/Maboulangerie/compare/v0.3.0...v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **chart:** add the maboulangerie helm chart, linted and released by the CI ([abe268b](https://github.com/mitchou10/Maboulangerie/commit/abe268b62866aecfd1ce080f3a819617a98509e3))
+
 ## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/v0.2.0...v0.3.0) (2026-12-02)
 
 

@@ -1,0 +1,117 @@
+name: Lint
+
+# Kept local rather than delegated to fabnum-cicd: the shared catalogue has no frontend linter,
+# and this one is a thin wrapper around each side's own tooling (typecheck for the frontend,
+# ruff for the backend and the worker).
+
+on:
+  workflow_call:
+    inputs:
+      NODE_VERSION:
+        description: Node version used to run the frontend linter
+        required: false
+        type: string
+        default: "22"
+      PYTHON_VERSION:
+        description: Python version used to run the backend/worker linters
+        required: false
+        type: string
+        default: "3.12"
+  workflow_dispatch:
+    inputs:
+      NODE_VERSION:
+        description: Node version used to run the frontend linter
+        required: false
+        type: string
+        default: "22"
+      PYTHON_VERSION:
+        description: Python version used to run the backend/worker linters
+        required: false
+        type: string
+        default: "3.12"
+
+jobs:
+  lint-frontend:
+    name: Lint frontend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: frontend/package.json
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck frontend
+        working-directory: frontend
+        run: pnpm run typecheck
+
+  lint-backend:
+    name: Lint backend
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: ${{ inputs.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --group dev
+
+      - name: Ruff check
+        working-directory: backend
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        working-directory: backend
+        run: uv run ruff format --check .
+
+  lint-worker-ocr:
+    name: Lint worker/ocr
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          python-version: ${{ inputs.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: worker/ocr/uv.lock
+
+      - name: Install worker dependencies
+        working-directory: worker/ocr
+        run: uv sync --group dev
+
+      - name: Ruff check
+        working-directory: worker/ocr
+        run: uv run ruff check .
+
+      - name: Ruff format check
+        working-directory: worker/ocr
+        run: uv run ruff format --check .

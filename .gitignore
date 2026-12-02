@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Node / frontend (frontend/)
+node_modules/
+dist/
+dist-ssr/
+*.local
+.pnpm-store/
+*.tsbuildinfo

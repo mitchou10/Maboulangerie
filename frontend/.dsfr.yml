@@ -1,0 +1,3 @@
+# Acceptation des modalités d'utilisation (CGU) du DSFR, requise par le script preinstall
+# de @gouvfr/dsfr. Voir node_modules/@gouvfr/dsfr/doc/legal/cgu.md.
+accept-license: "1.0.1"

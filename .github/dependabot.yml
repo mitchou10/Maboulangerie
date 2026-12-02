@@ -1,0 +1,55 @@
+# Weekly dependency updates (Dependabot's security alerts/updates stay active regardless). PRs
+# target `dev`, like the CD's prerelease branch; the `chore(deps)` prefix respects commitlint and
+# does not trigger a release via release-please. Minor/patch updates are grouped per ecosystem to
+# limit noise; major updates stay one PR each, to be reviewed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - /frontend
+      - /backend
+      - /worker/ocr
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: uv
+    directories:
+      - /backend
+      - /worker/ocr
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      python-minor-patch:
+        update-types: [minor, patch]
+
+  # pnpm is covered by Dependabot's npm ecosystem (it reads pnpm-lock.yaml).
+  - package-ecosystem: npm
+    directory: /frontend
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]

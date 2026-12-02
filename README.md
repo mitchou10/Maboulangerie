@@ -1,1 +1,35 @@
 # Maboulangerie
+
+Application de gestion de boulangerie, découpée en trois services indépendants :
+
+- **`frontend/`** — interface web en [Vue 3](https://vuejs.org) + [DSFR](https://www.systeme-de-design.gouv.fr/) (`@gouvfr/dsfr` / `@gouvminint/vue-dsfr`), servie en production par Nginx.
+- **`backend/`** — API en [FastAPI](https://fastapi.tiangolo.com) (Python, géré avec [uv](https://docs.astral.sh/uv/)).
+- **`worker/ocr/`** — worker asynchrone [Celery](https://docs.celeryq.dev) (Python/uv). D'autres workers pourront être ajoutés sous `worker/<nom>/` en suivant le même modèle.
+
+Chaque service a son propre `Dockerfile`, ses propres dépendances et son propre cycle de vie (lint, tests, build, versionnage).
+
+## CI/CD
+
+Le pipeline s'appuie sur les workflows réutilisables de [dnum-mi/fabnum-cicd](https://github.com/dnum-mi/fabnum-cicd) :
+
+- **CI** (`.github/workflows/ci.yml`, sur chaque pull request) : détection des dossiers modifiés (`frontend`, `backend`, `worker/ocr`), lint des commits, lint et tests de chaque service impacté, scans de sécurité (Gitleaks, Trivy), build des images Docker modifiées et scan de ces images.
+- **CD** (`.github/workflows/cd.yml`, sur push vers `dev`/`main`) : release automatisée par service via [release-please](https://github.com/googleapis/release-please), build et publication des images sur GHCR, synchronisation de `dev` avec `main` après une release.
+- **Nettoyage** (`.github/workflows/clean-cache.yml`, quotidien) : purge des caches GitHub Actions et des images GHCR des pull requests fermées.
+
+## Releases par service
+
+Chaque service est versionné indépendamment (comme dans [CeleryPilot](https://github.com/mitchou10/CeleryPilot)) :
+
+- une release globale `vX.Y.Z` (`CHANGELOG.md`) ;
+- une release par service : `backend-vX.Y.Z` (`backend/CHANGELOG.md`), `frontend-vX.Y.Z` (`frontend/CHANGELOG.md`), `worker-ocr-vX.Y.Z` (`worker/ocr/CHANGELOG.md`).
+
+Seuls les services réellement modifiés depuis leur dernière release sont bumpés ; les trois images Docker sont en revanche toujours reconstruites ensemble et taguées avec la version globale, pour qu'un déploiement référence toujours un ensemble cohérent.
+
+- la branche `dev` produit des pré-releases (`-rc.N`) ;
+- la branche `main` produit les releases stables.
+
+La configuration de release-please vit dans [.github/releases/](.github/releases).
+
+## Commits
+
+Les messages de commit suivent la convention [Conventional Commits](https://www.conventionalcommits.org/), vérifiée en CI (job `lint-commits`).

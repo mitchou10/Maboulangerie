@@ -1,0 +1,6 @@
+# Trivy ignore file for the config and image scans run by CI (see .github/workflows/ci.yml).
+# Add findings here only with a justification, e.g.:
+# - id: AVD-DS-0002
+#   paths:
+#     - frontend/Dockerfile
+#   statement: Justification for accepting this finding.

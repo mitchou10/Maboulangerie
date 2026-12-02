@@ -1,0 +1,7 @@
+title = "Maboulangerie gitleaks config"
+
+# `targetRules` on a global allowlist needs v8.25.0.
+minVersion = "v8.25.0"
+
+[extend]
+useDefault = true

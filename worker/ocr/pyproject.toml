@@ -6,7 +6,13 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "celery[redis]>=5.4",
+    "maboulangerie-sdk",
 ]
+
+[tool.uv.sources]
+# Not on an index yet: installed from this repository (see the Dockerfile, which builds from the
+# repository root so that ../../sdk is available).
+maboulangerie-sdk = { path = "../../sdk" }
 
 [dependency-groups]
 dev = [

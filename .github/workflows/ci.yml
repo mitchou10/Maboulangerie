@@ -52,6 +52,7 @@ jobs:
               - 'backend/**'
             worker_ocr:
               - 'worker/ocr/**'
+              - 'sdk/**'
             ci:
               - '.github/workflows/**'
 
@@ -75,7 +76,7 @@ jobs:
             add '{"name":"backend","context":"backend","dockerfile":"backend/Dockerfile","target":"runtime"}'
           fi
           if [ "$WORKER_OCR" = "true" ] || [ "$CI" = "true" ]; then
-            add '{"name":"worker-ocr","context":"worker/ocr","dockerfile":"worker/ocr/Dockerfile","target":"runtime"}'
+            add '{"name":"worker-ocr","context":".","dockerfile":"worker/ocr/Dockerfile","target":"runtime"}'
           fi
 
           echo "Images to build: $SERVICES"

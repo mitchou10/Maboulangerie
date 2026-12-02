@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.2](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.1.1...frontend-v0.1.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* force corepack install over existing yarn shim ([cbb8e33](https://github.com/mitchou10/Maboulangerie/commit/cbb8e331da4ffe85b58f4977ee0a0f5dea3c1e94))
+* upgrade apk packages in frontend runtime image ([5516beb](https://github.com/mitchou10/Maboulangerie/commit/5516beb613c5e973535dfec4f771a34720fdd9aa))
+
 ## [0.1.1](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.1.0...frontend-v0.1.1) (2026-12-02)
 
 

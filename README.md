@@ -4,6 +4,7 @@ Application de gestion de boulangerie, découpée en trois services indépendant
 
 - **`frontend/`** — interface web en [Vue 3](https://vuejs.org) + [DSFR](https://www.systeme-de-design.gouv.fr/) (`@gouvfr/dsfr` / `@gouvminint/vue-dsfr`), servie en production par Nginx.
 - **`backend/`** — API en [FastAPI](https://fastapi.tiangolo.com) (Python, géré avec [uv](https://docs.astral.sh/uv/)).
+- **`sdk/`** — SDK Python à installer dans un worker : il l'enregistre auprès du backend et envoie son heartbeat (voir [sdk/README.md](sdk/README.md)).
 - **`worker/ocr/`** — worker asynchrone [Celery](https://docs.celeryq.dev) (Python/uv). D'autres workers pourront être ajoutés sous `worker/<nom>/` en suivant le même modèle.
 
 Chaque service a son propre `Dockerfile`, ses propres dépendances et son propre cycle de vie (lint, tests, build, versionnage).

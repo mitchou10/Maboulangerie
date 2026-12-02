@@ -114,7 +114,7 @@ jobs:
             context: backend
             dockerfile: backend/Dockerfile
           - name: worker-ocr
-            context: worker/ocr
+            context: .
             dockerfile: worker/ocr/Dockerfile
     with:
       IMAGE_NAME: ${{ needs.expose-vars.outputs.IMAGE_BASE }}/${{ matrix.service.name }}

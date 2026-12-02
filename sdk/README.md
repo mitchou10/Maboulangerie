@@ -106,7 +106,8 @@ MABOULANGERIE_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
 ```python
 from maboulangerie_sdk.simple import SimpleWorker
 
-worker = SimpleWorker(service="Mail", queue="mail", version="1.0.0")  # le reste vient de l'environnement
+# Le reste vient de l'environnement.
+worker = SimpleWorker(service="Mail", queue="mail", version="1.0.0")
 
 
 @worker.task("send", input_schema={"type": "object", "properties": {"to": {"type": "string"}}})

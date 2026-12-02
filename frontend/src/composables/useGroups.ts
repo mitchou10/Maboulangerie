@@ -1,5 +1,6 @@
 import { computed, ref } from "vue";
 
+import type { ServiceStatus } from "@/composables/useAdminServices";
 import { apiFetch } from "@/utils/api";
 
 // No local user table (identity lives in Keycloak): a membership is created/looked up by a raw
@@ -48,6 +49,14 @@ interface RawPage {
 }
 
 const pageQuery = (page: number) => `?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
+
+// A service the members of a group may use. Members see whether it works, not how it is scaled.
+export interface AccessibleService {
+  id: string;
+  name: string;
+  description: string;
+  status: ServiceStatus;
+}
 
 function mapGroup(raw: Record<string, unknown>): Group {
   return {
@@ -158,6 +167,29 @@ export function useGroups() {
       ),
     );
 
+  const fetchGroupServices = async (
+    groupId: string,
+    page = 0,
+  ): Promise<Paginated<AccessibleService>> => {
+    const raw = await apiFetch<RawPage>(`/api/groups/${groupId}/services${pageQuery(page)}`);
+    return {
+      items: raw.items.map((s) => ({
+        id: s.id as string,
+        name: s.name as string,
+        description: s.description as string,
+        status: s.status as ServiceStatus,
+      })),
+      total: raw.total,
+    };
+  };
+
+  // Platform admin only: the members of the group may use the service (idempotent).
+  const grantService = (groupId: string, serviceId: string): Promise<void> =>
+    apiFetch<void>(`/api/groups/${groupId}/services/${serviceId}`, { method: "PUT" });
+
+  const revokeService = (groupId: string, serviceId: string): Promise<void> =>
+    apiFetch<void>(`/api/groups/${groupId}/services/${serviceId}`, { method: "DELETE" });
+
   const removeMember = (groupId: string, memberId: string): Promise<void> =>
     apiFetch<void>(`/api/groups/${groupId}/members/${memberId}`, { method: "DELETE" });
 
@@ -173,6 +205,9 @@ export function useGroups() {
     fetchMembers,
     addMember,
     removeMember,
+    fetchGroupServices,
+    grantService,
+    revokeService,
     setGroupRateLimit,
     setMemberRateLimit,
   };

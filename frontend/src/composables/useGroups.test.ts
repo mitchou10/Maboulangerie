@@ -78,4 +78,18 @@ describe("useGroups", () => {
     expect(allGroups.value[0].rateLimit).toBe(60);
     expect(myGroups.value[0].groupRateLimit).toBe(60);
   });
+
+  it("links and unlinks a service with PUT and DELETE on the group", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { grantService, revokeService } = useGroups();
+    await grantService("g", "s");
+    await revokeService("g", "s");
+
+    expect(fetchMock.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      ["/api/groups/g/services/s", "PUT"],
+      ["/api/groups/g/services/s", "DELETE"],
+    ]);
+  });
 });

@@ -23,6 +23,7 @@ vi.mock("@/composables/useAuth", () => ({ useAuth: () => ({ isAdmin: ref(false) 
 
 const stubs = {
   RateLimitField: true,
+  GroupServicesPanel: { template: "<div class='stub-services' />" },
   GroupMembersPanel: { template: "<div class='stub-panel' />" },
   DsfrModal: {
     props: ["opened"],

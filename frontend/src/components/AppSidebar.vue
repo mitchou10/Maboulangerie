@@ -59,6 +59,10 @@ function initials(name: string): string {
         <VIcon name="ri-group-line" aria-hidden="true" />
         <span>Groupes</span>
       </RouterLink>
+      <RouterLink to="/services" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+        <VIcon name="ri-server-line" aria-hidden="true" />
+        <span>Services</span>
+      </RouterLink>
     </nav>
 
     <div ref="wrapper" class="app-sidebar__profile">

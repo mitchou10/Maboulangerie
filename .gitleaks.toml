@@ -5,3 +5,11 @@ minVersion = "v8.25.0"
 
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "Fake keys in tests, the curl example placeholder and the dev-only values of .env.example"
+paths = [
+  '''\.test\.ts$''',
+  '''(^|/)\.env\.example$''',
+  '''frontend/src/utils/taskExample\.ts$''',
+]

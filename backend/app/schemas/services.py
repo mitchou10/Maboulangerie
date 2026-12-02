@@ -1,6 +1,113 @@
-from pydantic import BaseModel
+from datetime import datetime
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+ServiceStatus = Literal["healthy", "degraded", "down", "pending"]
 
 
 class Service(BaseModel):
+    """What the public catalogue shows."""
+
     name: str
     description: str
+
+
+class ServiceCreate(BaseModel):
+    """Creating a service by hand (API only): usually a worker does it by registering."""
+
+    name: str = Field(min_length=1, max_length=100)
+    description: str = ""
+
+
+class ServiceUpdate(BaseModel):
+    description: str | None = None
+
+
+class ServiceRead(BaseModel):
+    id: UUID
+    name: str
+    description: str
+    # Instances that registered and answer a heartbeat now / that registered but went silent.
+    alive_instances: int
+    silent_instances: int
+    status: ServiceStatus
+    # When a worker first registered for this service; null while none has.
+    registered_at: datetime | None
+    last_seen_at: datetime | None
+    created_at: datetime
+
+
+class InstanceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    instance_id: str
+    version: str
+    info: dict
+    started_at: datetime
+    last_heartbeat_at: datetime
+    alive: bool
+
+
+class WorkerKeyCreate(BaseModel):
+    label: str = Field(default="", max_length=100)
+    # Limits the key to one service, by name. Empty: it works for any service.
+    service_name: str | None = Field(default=None, max_length=100)
+    # How long the key can register new instances: short by default (an hour). null = never.
+    expires_in_seconds: int | None = Field(default=3600, ge=60, le=365 * 24 * 3600)
+
+
+class WorkerKeyRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    label: str
+    service_name: str | None
+    prefix: str
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class WorkerKeyCreated(WorkerKeyRead):
+    """Answer to creating a key: the only time the full key is ever returned."""
+
+    key: str
+
+
+class RegisterRequest(BaseModel):
+    # The service this worker is an instance of: created on the spot if it does not exist yet.
+    service: str = Field(min_length=1, max_length=100)
+    # Used only when this registration creates the service (or the service has none yet).
+    description: str = Field(default="", max_length=1000)
+    # Only to take an instance back after the backend forgot it: the backend gives the id.
+    instance_id: str | None = Field(default=None, min_length=1, max_length=200)
+    version: str = Field(default="", max_length=100)
+    info: dict = Field(default_factory=dict)
+
+
+class RegisterResponse(BaseModel):
+    service: str
+    instance_id: str
+    heartbeat_interval_seconds: int
+    alive_ttl_seconds: int
+
+
+class HeartbeatRequest(BaseModel):
+    instance_id: str
+
+
+class ServiceAccessRead(BaseModel):
+    """A service as seen by someone who may use it: no instance counts, just whether it works."""
+
+    id: UUID
+    name: str
+    description: str
+    status: ServiceStatus
+
+
+class MyServiceRead(ServiceAccessRead):
+    # The caller's groups that give them access to it.
+    groups: list[str]

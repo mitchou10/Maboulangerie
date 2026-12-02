@@ -62,6 +62,7 @@ def _to_read(row, tasks: list[TaskDefinitionRead]) -> ServiceRead:
         name=service.name,
         description=service.description,
         queue=service.queue,
+        type=service.type,
         tasks=tasks,
         alive_instances=row.alive,
         silent_instances=silent_of(row),
@@ -95,6 +96,7 @@ async def create_service(payload: ServiceCreate, db: DbSession) -> ServiceRead:
         name=payload.name.strip(),
         description=payload.description,
         queue=queue,
+        type=payload.type,
     )
     db.add(service)
     try:

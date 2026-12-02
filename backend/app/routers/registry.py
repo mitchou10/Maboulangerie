@@ -50,8 +50,13 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
             status_code=status.HTTP_409_CONFLICT,
             detail=f"The service '{service.name}' already uses the queue '{service.queue}'",
         )
+    if service is not None and service.type != payload.type:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The service '{service.name}' is a {service.type} service, not {payload.type}",
+        )
     if service is None:
-        db.add(Service(name=name, description=payload.description, queue=queue))
+        db.add(Service(name=name, description=payload.description, queue=queue, type=payload.type))
         try:
             await db.flush()
         except IntegrityError:

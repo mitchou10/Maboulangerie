@@ -47,6 +47,11 @@ class Service(UUIDMixin, TimestampMixin, Base):
     # The queue this service's workers consume. One queue belongs to one service: two services
     # can't share it (their workers would take each other's tasks). NULL until one is declared.
     queue: Mapped[str | None] = mapped_column(String, nullable=True)
+    # How tasks reach its workers: "celery" (a Celery worker) or "simple" (a plain consumer of a
+    # broker queue, RabbitMQ for now). Fixed by the first worker that registers.
+    type: Mapped[str] = mapped_column(
+        String, nullable=False, default="celery", server_default="celery"
+    )
 
 
 # Two services don't differ only by case, nor do two queues.

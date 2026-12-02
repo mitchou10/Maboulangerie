@@ -167,4 +167,10 @@ class ServiceAgent:
     @staticmethod
     def _log_failure(what: str, response: httpx.Response) -> None:
         hint = " - check MABOULANGERIE_API_KEY" if response.status_code == 401 else ""
-        logger.warning("Backend refused the %s (HTTP %s)%s", what, response.status_code, hint)
+        try:
+            detail = f": {response.json()['detail']}"
+        except (ValueError, KeyError, TypeError):
+            detail = ""
+        logger.warning(
+            "Backend refused the %s (HTTP %s)%s%s", what, response.status_code, hint, detail
+        )

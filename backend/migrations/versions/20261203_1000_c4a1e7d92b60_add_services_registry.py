@@ -6,7 +6,6 @@ Create Date: 2026-12-03 10:00:00.000000
 
 """
 
-import uuid
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -19,13 +18,9 @@ down_revision: str | None = "b7c2d9f41a3e"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-OCR_DESCRIPTION = (
-    "Extraction de texte à partir de documents scannés ou de photos (factures, bons de livraison)."
-)
-
 
 def upgrade() -> None:
-    services = op.create_table(
+    op.create_table(
         "services",
         sa.Column("id", postgresql.UUID(as_uuid=True), primary_key=True),
         sa.Column("name", sa.String(), nullable=False),
@@ -87,20 +82,6 @@ def upgrade() -> None:
     op.create_index("ix_service_instances_service_id", "service_instances", ["service_id"])
     op.create_index(
         "ix_service_instances_last_heartbeat_at", "service_instances", ["last_heartbeat_at"]
-    )
-
-    # The catalogue used to be a hardcoded list in the router: keep the OCR entry so the public
-    # /api/services (and the landing page) stay as they were.
-    op.bulk_insert(
-        services,
-        [
-            {
-                "id": uuid.uuid4(),
-                "name": "OCR",
-                "description": OCR_DESCRIPTION,
-                "desired_instances": 1,
-            }
-        ],
     )
 
 

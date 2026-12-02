@@ -1,5 +1,17 @@
 # maboulangerie
 
+![Version: 0.1.0](https://img.shields.io/badge/Version-0.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.0.0](https://img.shields.io/badge/AppVersion-0.0.0-informational?style=flat-square)
+
+A Helm chart to deploy maboulangerie (frontend, backend and the OCR worker).
+
+## Requirements
+
+Kubernetes: `>=1.25.0-0`
+
+| Repository | Name | Version |
+|------------|------|---------|
+| https://cloudnative-pg.github.io/charts | cnpg(cluster) | 0.8.1 |
+| oci://registry-1.docker.io/cloudpirates | redis(redis) | 0.27.9 |
 Chart Helm de Maboulangerie : le **frontend**, le **backend** et le **worker OCR** (désactivé par défaut), avec Redis (broker des
 workers) en dépendance. Même structure que le chart `millefeuille` de dig-dig-doc : un bloc de values par composant
 (`frontend`, `backend`, `worker_ocr`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
@@ -27,3 +39,754 @@ Redis est activé (`redis.enabled`) et joignable à `maboulangerie-redis:6379`, 
 
 La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque release, le CD (`bump-chart`) monte `version` et
 `appVersion` de `Chart.yaml`, puis `release-chart` pousse le chart dans GHCR (OCI).
+
+## Values
+
+### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| commonLabels | object | `{}` | Add labels to all the deployed resources |
+| cronjobs | object | `{}` | Map of CronJobs to create (e.g. periodic archiving, cleanup, reports...). Each key is used as the cronjob name and as its `app.kubernetes.io/component` label. Every entry accepts the same fields as a `jobs` entry (see above, minus `hook`) plus the scheduling fields documented in the commented example below. |
+| enabled | bool | `true` | Master switch for the whole chart. When `false`, every template renders nothing - use this to keep a release/namespace registered with a deployment system (e.g. an ArgoCD Application that always gets generated for every app/env combination) without actually deploying any resource into it. Note this does NOT cover subchart dependencies added via `Chart.yaml` (e.g. a bundled database/cache) - those still need their own `enabled: false` alongside this one. |
+| extraObjects | object | `{}` | Map of extra specs to dynamically add to this chart. Each key is a unique, arbitrary name for the object (only used so `-f` values files/overrides can add, override or remove a single entry by key instead of the whole list - lists don't merge across values files in Helm). |
+| fullnameOverride | string | `""` | String to fully override the default application name. |
+| jobs | object | `{"migration":{"activeDeadlineSeconds":null,"affinity":{},"args":["alembic","upgrade","head"],"backoffLimit":3,"command":[],"completions":null,"env":{},"envCm":{},"envFrom":[],"envSecret":{},"extraContainers":[],"extraVolumeMounts":[],"extraVolumes":[],"hook":{"deletePolicy":"before-hook-creation,hook-succeeded","enabled":true,"types":["pre-install","pre-upgrade"],"weight":0},"hostAliases":[],"image":{"digest":"","pullPolicy":"IfNotPresent","registry":"ghcr.io","repository":"mitchou10/maboulangerie/backend","tag":""},"imagePullSecrets":[],"initContainers":[],"nodeSelector":{},"parallelism":1,"podAnnotations":{},"podLabels":{},"podSecurityContext":{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}},"resources":{"limits":{"cpu":"500m","memory":"512Mi"},"requests":{"cpu":"100m","memory":"128Mi"}},"restartPolicy":"Never","securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000},"serviceAccount":{"annotations":{},"automountServiceAccountToken":false,"create":false,"enabled":false,"name":""},"tolerations":[],"ttlSecondsAfterFinished":300,"volumeMounts":[{"mountPath":"/tmp","name":"tmp"}],"volumes":[{"emptyDir":{},"name":"tmp"}]}}` | Map of Jobs to create (e.g. one-off DB migrations, data seeding, archiving...). Each key is used as the job name and as its `app.kubernetes.io/component` label. Every entry accepts the fields documented in the commented example below. |
+| keda | object | `{"enabled":true}` | KEDA support. Set `enabled: false` on platforms where the KEDA CRDs (keda.sh/v1alpha1) are not installed: no ScaledObject/TriggerAuthentication is rendered and the workers use their `replicaCount` instead. |
+| nameOverride | string | `""` | Provide a name in place of the default application name. |
+
+### Global
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| global.env | object | `{}` | Map or array of environment variables to inject into all containers (`valueFrom` supported). |
+| global.envCm | object | `{}` | Map of environment variables to inject into a configmap loaded by all containers (`valueFrom` not supported). |
+| global.envFrom | list | `[]` | List or map of `configMapRef`/`secretRef` entries to load into every container's `envFrom` (merged with each component's own `envFrom`, global entries first). |
+| global.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by all containers (`valueFrom` not supported). |
+| global.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
+| global.httpRoute.enabled | bool | `false` | Whether or not the chart-level HTTPRoute should be enabled. |
+| global.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
+| global.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
+| global.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
+| global.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. Required when `enabled` is true, and every `backendRefs` entry must carry a `name`. |
+| global.imageProject | string | `""` | Registry project prepended to every image `repository` (same behaviour as `projectName`, which it overrides for images only). Lets the image project differ from `projectName` (Vault mount, paths...). Empty: `projectName` is used. |
+| global.imagePullSecrets | list | `[]` | Image credentials applied to every component in addition to any component-specific `imagePullSecrets`. |
+| global.imageRegistry | string | `""` | Global Docker image registry |
+| global.ingress.annotations | object | `{}` | Additional ingress annotations. |
+| global.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
+| global.ingress.enabled | bool | `false` | Whether or not the chart-level ingress should be enabled. |
+| global.ingress.hosts | list | `[]` | Hosts and paths served by the chart-level ingress. Each path's `backend.serviceName` is required (see above); `backend.portNumber` defaults to 80. |
+| global.ingress.labels | object | `{}` | Additional ingress labels. |
+| global.ingress.tls | list | `[]` | TLS configuration for the chart-level ingress. |
+| global.openshift.enabled | bool | `false` | OpenShift / restricted SCC compatibility. When `true`, `runAsUser`, `runAsGroup`, `fsGroup` and `fsGroupChangePolicy` are removed from every pod/container/init container security context so the platform assigns the UID/GID from the namespace range (`restricted-v2` rejects fixed values such as 1000). `runAsNonRoot`, dropped capabilities and seccomp stay. Images must run under an arbitrary UID (group 0 owning the writable paths). Does not touch the bundled subcharts (redis, cnpg). |
+| global.projectName | string | `""` | Project (e.g. a Harbor project) prepended to the `repository` of every image: set it once here and write `repository: "maboulangerie-backend"` instead of `"<project>/maboulangerie-backend"` in each component. Empty (default): repositories are used as written. A repository that already starts with `<projectName>/` is not prefixed twice. |
+
+### Backend
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.affinity | object | `{}` | Affinity used for app pod. |
+| backend.args | list | `[]` | Backend container command args. |
+| backend.automountServiceAccountToken | bool | `false` | Mount the ServiceAccount token into the app pods. Defaults to false so a compromised container holds no API credentials; the API server does not need the token unless the app actually talks to the Kubernetes API. Applied at pod level so it holds even when `serviceAccount.name` points at an SA that automounts. |
+| backend.command | list | `[]` | Backend container command. |
+| backend.containerPort | int | `8000` | Backend container port number. Set to `null`/`0` (and disable `service`/probes) for components that don't listen on any port (e.g. a queue consumer). |
+| backend.containerPortName | string | `"http"` | Backend container port name. |
+| backend.deploymentType | string | `"Deployment"` | Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet" (validated at render time - an unknown value fails instead of producing a release with no workload). Use the top-level `jobs` / `cronjobs` maps for one-off or scheduled workloads. Some values only apply to certain kinds: `replicaCount`/`autoscaling` and `strategy` are Deployment-only (`autoscaling` also works on a StatefulSet), `volumeClaims`/`extraVolumeClaims` are StatefulSet-only, and `updateStrategy` covers StatefulSet and DaemonSet. |
+| backend.dnsConfig | object | `{}` | Pod DNS configuration, merged with `dnsPolicy` by the kubelet. |
+| backend.dnsPolicy | string | `""` (`ClusterFirstWithHostNet` when `hostNetwork` is true) | Pod DNS policy. Left empty, it defaults to `ClusterFirstWithHostNet` when `hostNetwork` is true (otherwise a hostNetwork pod silently stops resolving cluster DNS) and to the Kubernetes default `ClusterFirst` when it isn't. |
+| backend.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
+| backend.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
+| backend.envCm | object | `{"CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","REDIS_URL":"redis://maboulangerie-redis:6379/0","SESSION_COOKIE_SECURE":"true"}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| backend.envFrom | list | `[]` | Backend container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
+| backend.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
+| backend.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
+| backend.extraPorts | list | `[]` | Backend extra container ports. |
+| backend.extraVolumeClaims | list | `[]` | Additional volumeClaims to add, concatenated with `volumeClaims` above at render time. |
+| backend.extraVolumeMounts | list | `[]` | Additional volumeMounts to add, concatenated with `volumeMounts` above at render time. |
+| backend.extraVolumes | list | `[]` | Additional volumes to add, concatenated with `volumes` above at render time (e.g. to mount a cert or config from a values override without repeating the chart's own volumes). |
+| backend.hostAliases | list | `[]` | Host aliases that will be injected at pod-level into /etc/hosts. |
+| backend.hostNetwork | bool | `false` | Share the host network namespace. Container ports then bind directly on the node, so they must not collide with anything else running there. |
+| backend.hostPID | bool | `false` | Share the host PID namespace (lets the container see and signal host processes). |
+| backend.imagePullSecrets | list | `[]` | Image credentials configuration. |
+| backend.initContainers | list | `[]` | Init containers to add to the app pod. |
+| backend.nodeSelector | object | `{}` | Default node selector for app. |
+| backend.podAnnotations | object | `{}` | Annotations for the app deployed pods. |
+| backend.podLabels | object | `{}` | Labels for the app deployed pods. |
+| backend.podSecurityContext | object | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard. Rendered via `toYaml`, so any `PodSecurityContext` field is accepted. Adjust the UID/GID to whatever your image actually ships with - `runAsNonRoot` makes the kubelet refuse to start a container that would run as root, which is the intended failure mode rather than something to switch off. Set to `null` to omit the block entirely. |
+| backend.priorityClassName | string | `""` | PriorityClass to schedule the pods with (e.g. `system-node-critical` for a node agent that must not be evicted under pressure). |
+| backend.replicaCount | int | `1` | The number of application controller pods to run. Ignored when `deploymentType` is "DaemonSet" (one pod per node) or when `autoscaling.enabled` is true. |
+| backend.revisionHistoryLimit | int | `10` | Revision history limit for the app. |
+| backend.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000}` | Container-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard: no privilege escalation, no capabilities, immutable root filesystem. Rendered via `toYaml`, so any `SecurityContext` field is accepted. Note `readOnlyRootFilesystem` requires the app to write only to mounted volumes - the default `volumes`/`volumeMounts` below provide an `emptyDir` on /tmp for that reason. Set to `null` to omit the block entirely. |
+| backend.terminationGracePeriodSeconds | int | `null` (Kubernetes default of 30) | Grace period, in seconds, given to the pod to shut down cleanly before it is killed. |
+| backend.tolerations | list | `[]` | Default tolerations for app. |
+| backend.topologySpreadConstraints | list | `[]` | Topology spread constraints used to spread the pods across failure domains. |
+| backend.updateStrategy | object | `{}` | Update strategy applied when `deploymentType` is "StatefulSet" or "DaemonSet" (ignored for a Deployment, which uses `strategy` above). Rendered verbatim via `toYaml`, so it takes the native `StatefulSetUpdateStrategy`/`DaemonSetUpdateStrategy` shape of the selected kind; left empty, Kubernetes applies its own default (`RollingUpdate` for both). |
+| backend.volumeClaims | list | `[]` | List of volumeClaims to add, rendered as the StatefulSet's `volumeClaimTemplates`. Requires `deploymentType: "StatefulSet"` - setting it on a Deployment or DaemonSet fails at render time rather than being silently dropped (use `volumes`/`extraVolumes` there instead). |
+| backend.volumeMounts | list | `[{"mountPath":"/tmp","name":"tmp"}]` | List of mounts to add (normally used with `volumes` or `volumeClaims`). Prefer this for mounts the chart itself always needs; use `extraVolumeMounts` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to the `/tmp` mount backing the hardened `readOnlyRootFilesystem` default (see `volumes` above). |
+| backend.volumes | list | `[{"emptyDir":{},"name":"tmp"}]` | List of volumes to add. Prefer this for volumes the chart itself always needs (e.g. security-hardening `emptyDir`s); use `extraVolumes` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to a `/tmp` `emptyDir`, which is what makes the default `securityContext.readOnlyRootFilesystem: true` usable - drop it only if you also relax that. Helm replaces lists wholesale rather than merging them, so overriding this key means restating the entries you want to keep. |
+
+#### Autoscaling
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.autoscaling.enabled | bool | `false` | Enable Horizontal Pod Autoscaler for the app. |
+| backend.autoscaling.maxReplicas | int | `3` | Maximum number of replicas for the app. |
+| backend.autoscaling.minReplicas | int | `1` | Minimum number of replicas for the app. |
+| backend.autoscaling.targetCPUUtilizationPercentage | int | `80` | Average CPU utilization percentage for the app. |
+| backend.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Average memory utilization percentage for the app. |
+
+#### GrpcRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.grpcRoute.annotations | object | `{}` | Additional GRPCRoute annotations. |
+| backend.grpcRoute.enabled | bool | `false` | Enable a GRPCRoute resource for this service. |
+| backend.grpcRoute.hostnames | list | `[]` | Hostnames for the GRPCRoute to match. |
+| backend.grpcRoute.labels | object | `{}` | Additional GRPCRoute labels. |
+| backend.grpcRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the GRPCRoute to. |
+| backend.grpcRoute.rules | list | `[]` | Routing rules for the GRPCRoute. |
+
+#### HttpRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
+| backend.httpRoute.enabled | bool | `false` | Enable an HTTPRoute resource for this service. |
+| backend.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
+| backend.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
+| backend.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
+| backend.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. |
+
+#### Image
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
+| backend.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
+| backend.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
+| backend.image.repository | string | `"mitchou10/maboulangerie/backend"` | Repository to use for the app. |
+| backend.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
+
+#### Ingress
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.ingress.annotations | object | `{}` | Additional ingress annotations. |
+| backend.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
+| backend.ingress.enabled | bool | `false` | Whether or not ingress should be enabled. |
+| backend.ingress.hosts[0].name | string | `"domain.local"` | Name of the host record. |
+| backend.ingress.hosts[0].paths | list | `[{"backend":{"portNumber":null,"serviceName":""},"path":"/health","pathType":"Prefix"}]` | Paths of the host record to manage routing (avoids repeating the same host for multiple paths/backends). |
+| backend.ingress.hosts[0].paths[0].backend.portNumber | string | `nil` | Port used by the backend service linked to the path (leave null to use the app service port). |
+| backend.ingress.hosts[0].paths[0].backend.serviceName | string | `""` | Name of the backend service linked to the path (leave empty to use the app service). |
+| backend.ingress.hosts[0].paths[0].path | string | `"/health"` | Path of the host record to manage routing. |
+| backend.ingress.hosts[0].paths[0].pathType | string | `"Prefix"` | Path type of the host record. |
+| backend.ingress.labels | object | `{}` | Additional ingress labels. |
+| backend.ingress.tls | list | `[]` | Enable TLS configuration. |
+
+#### Metrics
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.metrics.enabled | bool | `false` | Deploy metrics service. |
+| backend.metrics.service.annotations | object | `{}` | Metrics service annotations. |
+| backend.metrics.service.labels | object | `{}` | Metrics service labels. |
+| backend.metrics.service.port | int | `9000` | Metrics service port. |
+| backend.metrics.service.portName | string | `"metrics"` | Metrics service port name. |
+| backend.metrics.service.targetPort | int | `9000` | Metrics service target port. |
+| backend.metrics.service.type | string | `"ClusterIP"` | Type of metrics service to create. |
+| backend.metrics.serviceMonitor.annotations | object | `{}` | Prometheus ServiceMonitor annotations. |
+| backend.metrics.serviceMonitor.enabled | bool | `false` | Enable a prometheus ServiceMonitor. |
+| backend.metrics.serviceMonitor.endpoints[0].basicAuth.password | string | `""` | The secret in the service monitor namespace that contains the password for authentication. |
+| backend.metrics.serviceMonitor.endpoints[0].basicAuth.username | string | `""` | The secret in the service monitor namespace that contains the username for authentication. |
+| backend.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.key | string | `""` | Secret key to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| backend.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.name | string | `""` | Secret name to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| backend.metrics.serviceMonitor.endpoints[0].honorLabels | bool | `false` | When true, honorLabels preserves the metric’s labels when they collide with the target’s labels. |
+| backend.metrics.serviceMonitor.endpoints[0].interval | string | `"30s"` | Prometheus ServiceMonitor interval. |
+| backend.metrics.serviceMonitor.endpoints[0].metricRelabelings | list | `[]` | Prometheus MetricRelabelConfigs to apply to samples before ingestion. |
+| backend.metrics.serviceMonitor.endpoints[0].path | string | `"/metrics"` | Path used by the Prometheus ServiceMonitor to scrape metrics. |
+| backend.metrics.serviceMonitor.endpoints[0].relabelings | list | `[]` | Prometheus RelabelConfigs to apply to samples before scraping. |
+| backend.metrics.serviceMonitor.endpoints[0].scheme | string | `""` | Prometheus ServiceMonitor scheme. |
+| backend.metrics.serviceMonitor.endpoints[0].scrapeTimeout | string | `"10s"` | Prometheus ServiceMonitor scrapeTimeout. If empty, Prometheus uses the global scrape timeout unless it is less than the target's scrape interval value in which the latter is used. |
+| backend.metrics.serviceMonitor.endpoints[0].selector | object | `{}` | Prometheus ServiceMonitor selector. |
+| backend.metrics.serviceMonitor.endpoints[0].tlsConfig | object | `{}` | Prometheus ServiceMonitor tlsConfig. |
+| backend.metrics.serviceMonitor.labels | object | `{}` | Prometheus ServiceMonitor labels. |
+
+#### NetworkPolicy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.networkPolicy.annotations | object | `{}` | Annotations to be added to the app NetworkPolicy. |
+| backend.networkPolicy.create | bool | `false` | Create NetworkPolicy object for the app. The policy always selects this component's pods only (via its selector labels), never the whole namespace. |
+| backend.networkPolicy.egress | list | `[]` | Egress rules for the NetworkPolicy object. |
+| backend.networkPolicy.ingress | list | `[]` | Ingress rules for the NetworkPolicy object. |
+| backend.networkPolicy.labels | object | `{}` | Labels to be added to the app NetworkPolicy. |
+| backend.networkPolicy.policyTypes | list | `["Ingress"]` | Policy types used in the NetworkPolicy object. |
+
+#### Pdb
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.pdb.annotations | object | `{}` | Annotations to be added to app pdb. |
+| backend.pdb.enabled | bool | `false` | Deploy a PodDisruptionBudget for the app |
+| backend.pdb.labels | object | `{}` | Labels to be added to app pdb. |
+| backend.pdb.maxUnavailable | string | `""` | Number of pods that are unavailable after eviction as number or percentage (eg.: 50%). Has higher precedence over `backend.pdb.minAvailable`. |
+| backend.pdb.minAvailable | string | `""` | Number of pods that are available after eviction as number or percentage (eg.: 50%). One of `minAvailable` / `maxUnavailable` must be set when `pdb.enabled` is true - a budget of 0 is the same as having no budget at all, so leaving both empty fails at render time. |
+
+#### Probes
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.probes.livenessProbe.failureThreshold | int | `3` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| backend.probes.livenessProbe.initialDelaySeconds | int | `30` |  |
+| backend.probes.livenessProbe.periodSeconds | int | `30` | How often (in seconds) to perform the probe. |
+| backend.probes.livenessProbe.successThreshold | int | `1` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| backend.probes.livenessProbe.tcpSocket.port | int | `8000` |  |
+| backend.probes.livenessProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+| backend.probes.readinessProbe.failureThreshold | int | `2` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| backend.probes.readinessProbe.httpGet.path | string | `"/health"` | Backend container healthcheck endpoint (readinessProbe is defined using `toYaml` so it is possible to override it completely). |
+| backend.probes.readinessProbe.httpGet.port | int | `8000` | Port to use for healthcheck (defaults to container port). |
+| backend.probes.readinessProbe.initialDelaySeconds | int | `10` | Number of seconds after the container has started before probe is initiated. |
+| backend.probes.readinessProbe.periodSeconds | int | `10` | How often (in seconds) to perform the probe. |
+| backend.probes.readinessProbe.successThreshold | int | `2` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| backend.probes.readinessProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+| backend.probes.startupProbe.failureThreshold | int | `10` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| backend.probes.startupProbe.httpGet.path | string | `"/health"` | Backend container healthcheck endpoint (startupProbe is defined using `toYaml` so it is possible to override it completely). |
+| backend.probes.startupProbe.httpGet.port | int | `8000` | Port to use for healthcheck (defaults to container port). |
+| backend.probes.startupProbe.initialDelaySeconds | int | `0` | Number of seconds after the container has started before probe is initiated. |
+| backend.probes.startupProbe.periodSeconds | int | `10` | How often (in seconds) to perform the probe. |
+| backend.probes.startupProbe.successThreshold | int | `1` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| backend.probes.startupProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.resources.limits.cpu | string | `"500m"` | CPU limit for the app. |
+| backend.resources.limits.memory | string | `"2Gi"` | Memory limit for the app. |
+| backend.resources.requests.cpu | string | `"100m"` | CPU request for the app. |
+| backend.resources.requests.memory | string | `"256Mi"` | Memory request for the app. |
+
+#### Service
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.service.enabled | bool | `true` | Whether or not to create a Service for the app. Set to `false` for components that don't accept traffic (e.g. a queue consumer with no `containerPort`). |
+| backend.service.extraPorts | list | `[]` | Extra service ports. |
+| backend.service.nodePort | int | `null` (allocated by Kubernetes) | Port used when type is `NodePort` to expose the service on the given node port. Left empty, Kubernetes allocates one from the configured node-port range, which avoids two releases of this chart colliding on the same hardcoded port. |
+| backend.service.port | int | `80` | Port used by the service. |
+| backend.service.portName | string | `"http"` | Port name used by the service. |
+| backend.service.protocol | string | `"TCP"` | Protocol used by the service. |
+| backend.service.type | string | `"ClusterIP"` | Type of service to create for the app. |
+
+#### ServiceAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.serviceAccount.annotations | object | `{}` | Annotations applied to created service account. |
+| backend.serviceAccount.automountServiceAccountToken | bool | `false` | Should the service account access token be automount in the pod. |
+| backend.serviceAccount.clusterRole.create | bool | `false` | Should the clusterRole be created. |
+| backend.serviceAccount.clusterRole.rules | list | `[]` | ClusterRole rules associated with the service account. |
+| backend.serviceAccount.create | bool | `false` | Create a service account. |
+| backend.serviceAccount.enabled | bool | `false` | Enable the service account. |
+| backend.serviceAccount.name | string | `""` | Service account name. |
+| backend.serviceAccount.role.create | bool | `false` | Should the role be created. |
+| backend.serviceAccount.role.rules | list | `[]` | Role rules associated with the service account. |
+
+#### Strategy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| backend.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
+| backend.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
+| backend.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
+
+### Cnpg
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| cnpg.enabled | bool | `false` |  |
+
+### Frontend
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.affinity | object | `{}` | Affinity used for app pod. |
+| frontend.args | list | `[]` | Frontend container command args. |
+| frontend.automountServiceAccountToken | bool | `false` | Mount the ServiceAccount token into the app pods. Defaults to false so a compromised container holds no API credentials; the API server does not need the token unless the app actually talks to the Kubernetes API. Applied at pod level so it holds even when `serviceAccount.name` points at an SA that automounts. |
+| frontend.command | list | `[]` | Frontend container command. |
+| frontend.containerPort | int | `8080` | Frontend container port number. Set to `null`/`0` (and disable `service`/probes) for components that don't listen on any port (e.g. a queue consumer). |
+| frontend.containerPortName | string | `"http"` | Frontend container port name. |
+| frontend.deploymentType | string | `"Deployment"` | Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet" (validated at render time - an unknown value fails instead of producing a release with no workload). Use the top-level `jobs` / `cronjobs` maps for one-off or scheduled workloads. Some values only apply to certain kinds: `replicaCount`/`autoscaling` and `strategy` are Deployment-only (`autoscaling` also works on a StatefulSet), `volumeClaims`/`extraVolumeClaims` are StatefulSet-only, and `updateStrategy` covers StatefulSet and DaemonSet. |
+| frontend.dnsConfig | object | `{}` | Pod DNS configuration, merged with `dnsPolicy` by the kubelet. |
+| frontend.dnsPolicy | string | `""` (`ClusterFirstWithHostNet` when `hostNetwork` is true) | Pod DNS policy. Left empty, it defaults to `ClusterFirstWithHostNet` when `hostNetwork` is true (otherwise a hostNetwork pod silently stops resolving cluster DNS) and to the Kubernetes default `ClusterFirst` when it isn't. |
+| frontend.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
+| frontend.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
+| frontend.envCm | object | `{}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| frontend.envFrom | list | `[]` | Frontend container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
+| frontend.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
+| frontend.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
+| frontend.extraPorts | list | `[]` | Frontend extra container ports. |
+| frontend.extraVolumeClaims | list | `[]` | Additional volumeClaims to add, concatenated with `volumeClaims` above at render time. |
+| frontend.extraVolumeMounts | list | `[]` | Additional volumeMounts to add, concatenated with `volumeMounts` above at render time. |
+| frontend.extraVolumes | list | `[]` | Additional volumes to add, concatenated with `volumes` above at render time (e.g. to mount a cert or config from a values override without repeating the chart's own volumes). |
+| frontend.hostAliases | list | `[]` | Host aliases that will be injected at pod-level into /etc/hosts. |
+| frontend.hostNetwork | bool | `false` | Share the host network namespace. Container ports then bind directly on the node, so they must not collide with anything else running there. |
+| frontend.hostPID | bool | `false` | Share the host PID namespace (lets the container see and signal host processes). |
+| frontend.imagePullSecrets | list | `[]` | Image credentials configuration. |
+| frontend.initContainers | list | `[]` | Init containers to add to the app pod. |
+| frontend.nodeSelector | object | `{}` | Default node selector for app. |
+| frontend.podAnnotations | object | `{}` | Annotations for the app deployed pods. |
+| frontend.podLabels | object | `{}` | Labels for the app deployed pods. |
+| frontend.podSecurityContext | object | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard. Rendered via `toYaml`, so any `PodSecurityContext` field is accepted. Adjust the UID/GID to whatever your image actually ships with - `runAsNonRoot` makes the kubelet refuse to start a container that would run as root, which is the intended failure mode rather than something to switch off. Set to `null` to omit the block entirely. |
+| frontend.priorityClassName | string | `""` | PriorityClass to schedule the pods with (e.g. `system-node-critical` for a node agent that must not be evicted under pressure). |
+| frontend.replicaCount | int | `1` | The number of application controller pods to run. Ignored when `deploymentType` is "DaemonSet" (one pod per node) or when `autoscaling.enabled` is true. |
+| frontend.revisionHistoryLimit | int | `10` | Revision history limit for the app. |
+| frontend.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000}` | Container-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard: no privilege escalation, no capabilities, immutable root filesystem. Rendered via `toYaml`, so any `SecurityContext` field is accepted. Note `readOnlyRootFilesystem` requires the app to write only to mounted volumes - the default `volumes`/`volumeMounts` below provide an `emptyDir` on /tmp for that reason. Set to `null` to omit the block entirely. |
+| frontend.terminationGracePeriodSeconds | int | `null` (Kubernetes default of 30) | Grace period, in seconds, given to the pod to shut down cleanly before it is killed. |
+| frontend.tolerations | list | `[]` | Default tolerations for app. |
+| frontend.topologySpreadConstraints | list | `[]` | Topology spread constraints used to spread the pods across failure domains. |
+| frontend.updateStrategy | object | `{}` | Update strategy applied when `deploymentType` is "StatefulSet" or "DaemonSet" (ignored for a Deployment, which uses `strategy` above). Rendered verbatim via `toYaml`, so it takes the native `StatefulSetUpdateStrategy`/`DaemonSetUpdateStrategy` shape of the selected kind; left empty, Kubernetes applies its own default (`RollingUpdate` for both). |
+| frontend.volumeClaims | list | `[]` | List of volumeClaims to add, rendered as the StatefulSet's `volumeClaimTemplates`. Requires `deploymentType: "StatefulSet"` - setting it on a Deployment or DaemonSet fails at render time rather than being silently dropped (use `volumes`/`extraVolumes` there instead). |
+| frontend.volumeMounts | list | `[{"mountPath":"/tmp","name":"tmp"}]` | List of mounts to add (normally used with `volumes` or `volumeClaims`). Prefer this for mounts the chart itself always needs; use `extraVolumeMounts` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to the `/tmp` mount backing the hardened `readOnlyRootFilesystem` default (see `volumes` above). |
+| frontend.volumes | list | `[{"emptyDir":{},"name":"tmp"}]` | List of volumes to add. Prefer this for volumes the chart itself always needs (e.g. security-hardening `emptyDir`s); use `extraVolumes` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to a `/tmp` `emptyDir`, which is what makes the default `securityContext.readOnlyRootFilesystem: true` usable - drop it only if you also relax that. Helm replaces lists wholesale rather than merging them, so overriding this key means restating the entries you want to keep. |
+
+#### Autoscaling
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.autoscaling.enabled | bool | `false` | Enable Horizontal Pod Autoscaler for the app. |
+| frontend.autoscaling.maxReplicas | int | `3` | Maximum number of replicas for the app. |
+| frontend.autoscaling.minReplicas | int | `1` | Minimum number of replicas for the app. |
+| frontend.autoscaling.targetCPUUtilizationPercentage | int | `80` | Average CPU utilization percentage for the app. |
+| frontend.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Average memory utilization percentage for the app. |
+
+#### GrpcRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.grpcRoute.annotations | object | `{}` | Additional GRPCRoute annotations. |
+| frontend.grpcRoute.enabled | bool | `false` | Enable a GRPCRoute resource for this service. |
+| frontend.grpcRoute.hostnames | list | `[]` | Hostnames for the GRPCRoute to match. |
+| frontend.grpcRoute.labels | object | `{}` | Additional GRPCRoute labels. |
+| frontend.grpcRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the GRPCRoute to. |
+| frontend.grpcRoute.rules | list | `[]` | Routing rules for the GRPCRoute. |
+
+#### HttpRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
+| frontend.httpRoute.enabled | bool | `false` | Enable an HTTPRoute resource for this service. |
+| frontend.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
+| frontend.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
+| frontend.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
+| frontend.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. |
+
+#### Image
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
+| frontend.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
+| frontend.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
+| frontend.image.repository | string | `"mitchou10/maboulangerie/frontend"` | Repository to use for the app. |
+| frontend.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
+
+#### Ingress
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.ingress.annotations | object | `{}` | Additional ingress annotations. |
+| frontend.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
+| frontend.ingress.enabled | bool | `false` | Whether or not ingress should be enabled. |
+| frontend.ingress.hosts[0].name | string | `"domain.local"` | Name of the host record. |
+| frontend.ingress.hosts[0].paths | list | `[{"backend":{"portNumber":null,"serviceName":""},"path":"/","pathType":"Prefix"}]` | Paths of the host record to manage routing (avoids repeating the same host for multiple paths/backends). |
+| frontend.ingress.hosts[0].paths[0].backend.portNumber | string | `nil` | Port used by the backend service linked to the path (leave null to use the app service port). |
+| frontend.ingress.hosts[0].paths[0].backend.serviceName | string | `""` | Name of the backend service linked to the path (leave empty to use the app service). |
+| frontend.ingress.hosts[0].paths[0].path | string | `"/"` | Path of the host record to manage routing. |
+| frontend.ingress.hosts[0].paths[0].pathType | string | `"Prefix"` | Path type of the host record. |
+| frontend.ingress.labels | object | `{}` | Additional ingress labels. |
+| frontend.ingress.tls | list | `[]` | Enable TLS configuration. |
+
+#### Metrics
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.metrics.enabled | bool | `false` | Deploy metrics service. |
+| frontend.metrics.service.annotations | object | `{}` | Metrics service annotations. |
+| frontend.metrics.service.labels | object | `{}` | Metrics service labels. |
+| frontend.metrics.service.port | int | `9000` | Metrics service port. |
+| frontend.metrics.service.portName | string | `"metrics"` | Metrics service port name. |
+| frontend.metrics.service.targetPort | int | `9000` | Metrics service target port. |
+| frontend.metrics.service.type | string | `"ClusterIP"` | Type of metrics service to create. |
+| frontend.metrics.serviceMonitor.annotations | object | `{}` | Prometheus ServiceMonitor annotations. |
+| frontend.metrics.serviceMonitor.enabled | bool | `false` | Enable a prometheus ServiceMonitor. |
+| frontend.metrics.serviceMonitor.endpoints[0].basicAuth.password | string | `""` | The secret in the service monitor namespace that contains the password for authentication. |
+| frontend.metrics.serviceMonitor.endpoints[0].basicAuth.username | string | `""` | The secret in the service monitor namespace that contains the username for authentication. |
+| frontend.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.key | string | `""` | Secret key to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| frontend.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.name | string | `""` | Secret name to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| frontend.metrics.serviceMonitor.endpoints[0].honorLabels | bool | `false` | When true, honorLabels preserves the metric’s labels when they collide with the target’s labels. |
+| frontend.metrics.serviceMonitor.endpoints[0].interval | string | `"30s"` | Prometheus ServiceMonitor interval. |
+| frontend.metrics.serviceMonitor.endpoints[0].metricRelabelings | list | `[]` | Prometheus MetricRelabelConfigs to apply to samples before ingestion. |
+| frontend.metrics.serviceMonitor.endpoints[0].path | string | `"/metrics"` | Path used by the Prometheus ServiceMonitor to scrape metrics. |
+| frontend.metrics.serviceMonitor.endpoints[0].relabelings | list | `[]` | Prometheus RelabelConfigs to apply to samples before scraping. |
+| frontend.metrics.serviceMonitor.endpoints[0].scheme | string | `""` | Prometheus ServiceMonitor scheme. |
+| frontend.metrics.serviceMonitor.endpoints[0].scrapeTimeout | string | `"10s"` | Prometheus ServiceMonitor scrapeTimeout. If empty, Prometheus uses the global scrape timeout unless it is less than the target's scrape interval value in which the latter is used. |
+| frontend.metrics.serviceMonitor.endpoints[0].selector | object | `{}` | Prometheus ServiceMonitor selector. |
+| frontend.metrics.serviceMonitor.endpoints[0].tlsConfig | object | `{}` | Prometheus ServiceMonitor tlsConfig. |
+| frontend.metrics.serviceMonitor.labels | object | `{}` | Prometheus ServiceMonitor labels. |
+
+#### NetworkPolicy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.networkPolicy.annotations | object | `{}` | Annotations to be added to the app NetworkPolicy. |
+| frontend.networkPolicy.create | bool | `false` | Create NetworkPolicy object for the app. The policy always selects this component's pods only (via its selector labels), never the whole namespace. |
+| frontend.networkPolicy.egress | list | `[]` | Egress rules for the NetworkPolicy object. |
+| frontend.networkPolicy.ingress | list | `[]` | Ingress rules for the NetworkPolicy object. |
+| frontend.networkPolicy.labels | object | `{}` | Labels to be added to the app NetworkPolicy. |
+| frontend.networkPolicy.policyTypes | list | `["Ingress"]` | Policy types used in the NetworkPolicy object. |
+
+#### Pdb
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.pdb.annotations | object | `{}` | Annotations to be added to app pdb. |
+| frontend.pdb.enabled | bool | `false` | Deploy a PodDisruptionBudget for the app |
+| frontend.pdb.labels | object | `{}` | Labels to be added to app pdb. |
+| frontend.pdb.maxUnavailable | string | `""` | Number of pods that are unavailable after eviction as number or percentage (eg.: 50%). Has higher precedence over `frontend.pdb.minAvailable`. |
+| frontend.pdb.minAvailable | string | `""` | Number of pods that are available after eviction as number or percentage (eg.: 50%). One of `minAvailable` / `maxUnavailable` must be set when `pdb.enabled` is true - a budget of 0 is the same as having no budget at all, so leaving both empty fails at render time. |
+
+#### Probes
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.probes.livenessProbe.failureThreshold | int | `3` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| frontend.probes.livenessProbe.httpGet.path | string | `"/"` | Frontend container healthcheck endpoint (livenessProbe is defined using `toYaml` so it is possible to override it completely). |
+| frontend.probes.livenessProbe.httpGet.port | int | `8080` | Port to use for healthcheck (defaults to container port). |
+| frontend.probes.livenessProbe.initialDelaySeconds | int | `30` | Number of seconds after the container has started before probe is initiated. |
+| frontend.probes.livenessProbe.periodSeconds | int | `30` | How often (in seconds) to perform the probe. |
+| frontend.probes.livenessProbe.successThreshold | int | `1` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| frontend.probes.livenessProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+| frontend.probes.readinessProbe.failureThreshold | int | `2` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| frontend.probes.readinessProbe.httpGet.path | string | `"/"` | Frontend container healthcheck endpoint (readinessProbe is defined using `toYaml` so it is possible to override it completely). |
+| frontend.probes.readinessProbe.httpGet.port | int | `8080` | Port to use for healthcheck (defaults to container port). |
+| frontend.probes.readinessProbe.initialDelaySeconds | int | `10` | Number of seconds after the container has started before probe is initiated. |
+| frontend.probes.readinessProbe.periodSeconds | int | `10` | How often (in seconds) to perform the probe. |
+| frontend.probes.readinessProbe.successThreshold | int | `2` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| frontend.probes.readinessProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+| frontend.probes.startupProbe.failureThreshold | int | `10` | Minimum consecutive failures for the probe to be considered failed after having succeeded. |
+| frontend.probes.startupProbe.httpGet.path | string | `"/"` | Frontend container healthcheck endpoint (startupProbe is defined using `toYaml` so it is possible to override it completely). |
+| frontend.probes.startupProbe.httpGet.port | int | `8080` | Port to use for healthcheck (defaults to container port). |
+| frontend.probes.startupProbe.initialDelaySeconds | int | `0` | Number of seconds after the container has started before probe is initiated. |
+| frontend.probes.startupProbe.periodSeconds | int | `10` | How often (in seconds) to perform the probe. |
+| frontend.probes.startupProbe.successThreshold | int | `1` | Minimum consecutive successes for the probe to be considered successful after having failed. |
+| frontend.probes.startupProbe.timeoutSeconds | int | `5` | Number of seconds after which the probe times out. |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.resources.limits.cpu | string | `"500m"` | CPU limit for the app. |
+| frontend.resources.limits.memory | string | `"2Gi"` | Memory limit for the app. |
+| frontend.resources.requests.cpu | string | `"100m"` | CPU request for the app. |
+| frontend.resources.requests.memory | string | `"256Mi"` | Memory request for the app. |
+
+#### Service
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.service.enabled | bool | `true` | Whether or not to create a Service for the app. Set to `false` for components that don't accept traffic (e.g. a queue consumer with no `containerPort`). |
+| frontend.service.extraPorts | list | `[]` | Extra service ports. |
+| frontend.service.nodePort | int | `null` (allocated by Kubernetes) | Port used when type is `NodePort` to expose the service on the given node port. Left empty, Kubernetes allocates one from the configured node-port range, which avoids two releases of this chart colliding on the same hardcoded port. |
+| frontend.service.port | int | `80` | Port used by the service. |
+| frontend.service.portName | string | `"http"` | Port name used by the service. |
+| frontend.service.protocol | string | `"TCP"` | Protocol used by the service. |
+| frontend.service.type | string | `"ClusterIP"` | Type of service to create for the app. |
+
+#### ServiceAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.serviceAccount.annotations | object | `{}` | Annotations applied to created service account. |
+| frontend.serviceAccount.automountServiceAccountToken | bool | `false` | Should the service account access token be automount in the pod. |
+| frontend.serviceAccount.clusterRole.create | bool | `false` | Should the clusterRole be created. |
+| frontend.serviceAccount.clusterRole.rules | list | `[]` | ClusterRole rules associated with the service account. |
+| frontend.serviceAccount.create | bool | `false` | Create a service account. |
+| frontend.serviceAccount.enabled | bool | `false` | Enable the service account. |
+| frontend.serviceAccount.name | string | `""` | Service account name. |
+| frontend.serviceAccount.role.create | bool | `false` | Should the role be created. |
+| frontend.serviceAccount.role.rules | list | `[]` | Role rules associated with the service account. |
+
+#### Strategy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| frontend.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
+| frontend.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
+| frontend.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
+
+### Gateway
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| gateway.addresses | list | `[]` | Gateway addresses configuration. |
+| gateway.annotations | object | `{}` | Additional gateway annotations. |
+| gateway.className | string | `""` | GatewayClass name. Required when creating a Gateway. |
+| gateway.create | bool | `false` | Create a Gateway resource. Usually, you reference an existing Gateway managed by the infrastructure team. |
+| gateway.labels | object | `{}` | Additional gateway labels. |
+| gateway.listeners | list | `[]` | Gateway listeners configuration. |
+| gateway.name | string | `""` | Name of the Gateway resource. If not set, uses the release fullname. |
+
+### Jobs
+
+#### Migration
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| jobs.migration.hook | object | `{"deletePolicy":"before-hook-creation,hook-succeeded","enabled":true,"types":["pre-install","pre-upgrade"],"weight":0}` | Run as a Helm hook so migrations execute before the new version serves traffic (pre-install + pre-upgrade). |
+
+### Redis
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| redis.architecture | string | `"standalone"` |  |
+| redis.enabled | bool | `true` |  |
+| redis.fullnameOverride | string | `"maboulangerie-redis"` |  |
+
+#### Auth
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| redis.auth.enabled | bool | `false` |  |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| redis.resources.limits.cpu | string | `"250m"` |  |
+| redis.resources.limits.memory | string | `"256Mi"` |  |
+| redis.resources.requests.cpu | string | `"100m"` |  |
+| redis.resources.requests.memory | string | `"128Mi"` |  |
+
+### WorkerOcr
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.affinity | object | `{}` | Affinity used for app pod. |
+| worker_ocr.args | list | `[]` | Worker_ocr container command args. |
+| worker_ocr.automountServiceAccountToken | bool | `false` | Mount the ServiceAccount token into the app pods. Defaults to false so a compromised container holds no API credentials; the API server does not need the token unless the app actually talks to the Kubernetes API. Applied at pod level so it holds even when `serviceAccount.name` points at an SA that automounts. |
+| worker_ocr.command | list | `[]` | Worker_ocr container command. |
+| worker_ocr.containerPort | string | `nil` | Worker_ocr container port number. Set to `null`/`0` (and disable `service`/probes) for components that don't listen on any port (e.g. a queue consumer). |
+| worker_ocr.containerPortName | string | `"http"` | Worker_ocr container port name. |
+| worker_ocr.deploymentType | string | `"Deployment"` | Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet" (validated at render time - an unknown value fails instead of producing a release with no workload). Use the top-level `jobs` / `cronjobs` maps for one-off or scheduled workloads. Some values only apply to certain kinds: `replicaCount`/`autoscaling` and `strategy` are Deployment-only (`autoscaling` also works on a StatefulSet), `volumeClaims`/`extraVolumeClaims` are StatefulSet-only, and `updateStrategy` covers StatefulSet and DaemonSet. |
+| worker_ocr.dnsConfig | object | `{}` | Pod DNS configuration, merged with `dnsPolicy` by the kubelet. |
+| worker_ocr.dnsPolicy | string | `""` (`ClusterFirstWithHostNet` when `hostNetwork` is true) | Pod DNS policy. Left empty, it defaults to `ClusterFirstWithHostNet` when `hostNetwork` is true (otherwise a hostNetwork pod silently stops resolving cluster DNS) and to the Kubernetes default `ClusterFirst` when it isn't. |
+| worker_ocr.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
+| worker_ocr.enabled | bool | `false` | Déploie le pod d'OCR « texte des régions des pages scannées (PP-OCRv5) » (OCR_ENGINE=layout de `worker_document`). Désactivé par défaut : il porte un modèle ONNX et n'a de sens qu'avec les autres pods d'OCR. Voir worker/document_process/README.md. |
+| worker_ocr.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
+| worker_ocr.envCm | object | `{"CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","CELERY_RESULT_BACKEND":"redis://maboulangerie-redis:6379/1"}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| worker_ocr.envFrom | list | `[]` | Worker_ocr container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
+| worker_ocr.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
+| worker_ocr.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
+| worker_ocr.extraPorts | list | `[]` | Worker_ocr extra container ports. |
+| worker_ocr.extraVolumeClaims | list | `[]` | Additional volumeClaims to add, concatenated with `volumeClaims` above at render time. |
+| worker_ocr.extraVolumeMounts | list | `[]` | Additional volumeMounts to add, concatenated with `volumeMounts` above at render time. |
+| worker_ocr.extraVolumes | list | `[]` | Additional volumes to add, concatenated with `volumes` above at render time (e.g. to mount a cert or config from a values override without repeating the chart's own volumes). |
+| worker_ocr.hostAliases | list | `[]` | Host aliases that will be injected at pod-level into /etc/hosts. |
+| worker_ocr.hostNetwork | bool | `false` | Share the host network namespace. Container ports then bind directly on the node, so they must not collide with anything else running there. |
+| worker_ocr.hostPID | bool | `false` | Share the host PID namespace (lets the container see and signal host processes). |
+| worker_ocr.imagePullSecrets | list | `[]` | Image credentials configuration. |
+| worker_ocr.initContainers | list | `[]` | Init containers to add to the app pod. |
+| worker_ocr.nodeSelector | object | `{}` | Default node selector for app. |
+| worker_ocr.podAnnotations | object | `{}` | Annotations for the app deployed pods. |
+| worker_ocr.podLabels | object | `{}` | Labels for the app deployed pods. |
+| worker_ocr.podSecurityContext | object | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard. Rendered via `toYaml`, so any `PodSecurityContext` field is accepted. Adjust the UID/GID to whatever your image actually ships with - `runAsNonRoot` makes the kubelet refuse to start a container that would run as root, which is the intended failure mode rather than something to switch off. Set to `null` to omit the block entirely. |
+| worker_ocr.priorityClassName | string | `""` | PriorityClass to schedule the pods with (e.g. `system-node-critical` for a node agent that must not be evicted under pressure). |
+| worker_ocr.replicaCount | int | `1` | The number of application controller pods to run. Ignored when `deploymentType` is "DaemonSet" (one pod per node) or when `autoscaling.enabled` is true. |
+| worker_ocr.revisionHistoryLimit | int | `10` | Revision history limit for the app. |
+| worker_ocr.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000}` | Container-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard: no privilege escalation, no capabilities, immutable root filesystem. Rendered via `toYaml`, so any `SecurityContext` field is accepted. Note `readOnlyRootFilesystem` requires the app to write only to mounted volumes - the default `volumes`/`volumeMounts` below provide an `emptyDir` on /tmp for that reason. Set to `null` to omit the block entirely. |
+| worker_ocr.terminationGracePeriodSeconds | int | `null` (Kubernetes default of 30) | Grace period, in seconds, given to the pod to shut down cleanly before it is killed. |
+| worker_ocr.tolerations | list | `[]` | Default tolerations for app. |
+| worker_ocr.topologySpreadConstraints | list | `[]` | Topology spread constraints used to spread the pods across failure domains. |
+| worker_ocr.updateStrategy | object | `{}` | Update strategy applied when `deploymentType` is "StatefulSet" or "DaemonSet" (ignored for a Deployment, which uses `strategy` above). Rendered verbatim via `toYaml`, so it takes the native `StatefulSetUpdateStrategy`/`DaemonSetUpdateStrategy` shape of the selected kind; left empty, Kubernetes applies its own default (`RollingUpdate` for both). |
+| worker_ocr.volumeClaims | list | `[]` | List of volumeClaims to add, rendered as the StatefulSet's `volumeClaimTemplates`. Requires `deploymentType: "StatefulSet"` - setting it on a Deployment or DaemonSet fails at render time rather than being silently dropped (use `volumes`/`extraVolumes` there instead). |
+| worker_ocr.volumeMounts | list | `[{"mountPath":"/tmp","name":"tmp"}]` | List of mounts to add (normally used with `volumes` or `volumeClaims`). Prefer this for mounts the chart itself always needs; use `extraVolumeMounts` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to the `/tmp` mount backing the hardened `readOnlyRootFilesystem` default (see `volumes` above). |
+| worker_ocr.volumes | list | `[{"emptyDir":{},"name":"tmp"}]` | List of volumes to add. Prefer this for volumes the chart itself always needs (e.g. security-hardening `emptyDir`s); use `extraVolumes` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to a `/tmp` `emptyDir`, which is what makes the default `securityContext.readOnlyRootFilesystem: true` usable - drop it only if you also relax that. Helm replaces lists wholesale rather than merging them, so overriding this key means restating the entries you want to keep. |
+
+#### Autoscaling
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.autoscaling.enabled | bool | `false` | Enable Horizontal Pod Autoscaler for the app. |
+| worker_ocr.autoscaling.maxReplicas | int | `3` | Maximum number of replicas for the app. |
+| worker_ocr.autoscaling.minReplicas | int | `1` | Minimum number of replicas for the app. |
+| worker_ocr.autoscaling.targetCPUUtilizationPercentage | int | `80` | Average CPU utilization percentage for the app. |
+| worker_ocr.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Average memory utilization percentage for the app. |
+
+#### GrpcRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.grpcRoute.annotations | object | `{}` | Additional GRPCRoute annotations. |
+| worker_ocr.grpcRoute.enabled | bool | `false` | Enable a GRPCRoute resource for this service. |
+| worker_ocr.grpcRoute.hostnames | list | `[]` | Hostnames for the GRPCRoute to match. |
+| worker_ocr.grpcRoute.labels | object | `{}` | Additional GRPCRoute labels. |
+| worker_ocr.grpcRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the GRPCRoute to. |
+| worker_ocr.grpcRoute.rules | list | `[]` | Routing rules for the GRPCRoute. |
+
+#### HttpRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
+| worker_ocr.httpRoute.enabled | bool | `false` | Enable an HTTPRoute resource for this service. |
+| worker_ocr.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
+| worker_ocr.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
+| worker_ocr.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
+| worker_ocr.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. |
+
+#### Image
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
+| worker_ocr.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
+| worker_ocr.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
+| worker_ocr.image.repository | string | `"mitchou10/maboulangerie/worker-ocr"` | Repository to use for the app. |
+| worker_ocr.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
+
+#### Ingress
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.ingress.annotations | object | `{}` | Additional ingress annotations. |
+| worker_ocr.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
+| worker_ocr.ingress.enabled | bool | `false` | Whether or not ingress should be enabled. |
+| worker_ocr.ingress.hosts[0].name | string | `"domain.local"` | Name of the host record. |
+| worker_ocr.ingress.hosts[0].paths | list | `[{"backend":{"portNumber":null,"serviceName":""},"path":"/","pathType":"Prefix"}]` | Paths of the host record to manage routing (avoids repeating the same host for multiple paths/backends). |
+| worker_ocr.ingress.hosts[0].paths[0].backend.portNumber | string | `nil` | Port used by the backend service linked to the path (leave null to use the app service port). |
+| worker_ocr.ingress.hosts[0].paths[0].backend.serviceName | string | `""` | Name of the backend service linked to the path (leave empty to use the app service). |
+| worker_ocr.ingress.hosts[0].paths[0].path | string | `"/"` | Path of the host record to manage routing. |
+| worker_ocr.ingress.hosts[0].paths[0].pathType | string | `"Prefix"` | Path type of the host record. |
+| worker_ocr.ingress.labels | object | `{}` | Additional ingress labels. |
+| worker_ocr.ingress.tls | list | `[]` | Enable TLS configuration. |
+
+#### Metrics
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.metrics.enabled | bool | `false` | Deploy metrics service. |
+| worker_ocr.metrics.service.annotations | object | `{}` | Metrics service annotations. |
+| worker_ocr.metrics.service.labels | object | `{}` | Metrics service labels. |
+| worker_ocr.metrics.service.port | int | `9000` | Metrics service port. |
+| worker_ocr.metrics.service.portName | string | `"metrics"` | Metrics service port name. |
+| worker_ocr.metrics.service.targetPort | int | `9000` | Metrics service target port. |
+| worker_ocr.metrics.service.type | string | `"ClusterIP"` | Type of metrics service to create. |
+| worker_ocr.metrics.serviceMonitor.annotations | object | `{}` | Prometheus ServiceMonitor annotations. |
+| worker_ocr.metrics.serviceMonitor.enabled | bool | `false` | Enable a prometheus ServiceMonitor. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].basicAuth.password | string | `""` | The secret in the service monitor namespace that contains the password for authentication. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].basicAuth.username | string | `""` | The secret in the service monitor namespace that contains the username for authentication. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.key | string | `""` | Secret key to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.name | string | `""` | Secret name to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].honorLabels | bool | `false` | When true, honorLabels preserves the metric’s labels when they collide with the target’s labels. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].interval | string | `"30s"` | Prometheus ServiceMonitor interval. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].metricRelabelings | list | `[]` | Prometheus MetricRelabelConfigs to apply to samples before ingestion. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].path | string | `"/metrics"` | Path used by the Prometheus ServiceMonitor to scrape metrics. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].relabelings | list | `[]` | Prometheus RelabelConfigs to apply to samples before scraping. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].scheme | string | `""` | Prometheus ServiceMonitor scheme. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].scrapeTimeout | string | `"10s"` | Prometheus ServiceMonitor scrapeTimeout. If empty, Prometheus uses the global scrape timeout unless it is less than the target's scrape interval value in which the latter is used. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].selector | object | `{}` | Prometheus ServiceMonitor selector. |
+| worker_ocr.metrics.serviceMonitor.endpoints[0].tlsConfig | object | `{}` | Prometheus ServiceMonitor tlsConfig. |
+| worker_ocr.metrics.serviceMonitor.labels | object | `{}` | Prometheus ServiceMonitor labels. |
+
+#### NetworkPolicy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.networkPolicy.annotations | object | `{}` | Annotations to be added to the app NetworkPolicy. |
+| worker_ocr.networkPolicy.create | bool | `false` | Create NetworkPolicy object for the app. The policy always selects this component's pods only (via its selector labels), never the whole namespace. |
+| worker_ocr.networkPolicy.egress | list | `[]` | Egress rules for the NetworkPolicy object. |
+| worker_ocr.networkPolicy.ingress | list | `[]` | Ingress rules for the NetworkPolicy object. |
+| worker_ocr.networkPolicy.labels | object | `{}` | Labels to be added to the app NetworkPolicy. |
+| worker_ocr.networkPolicy.policyTypes | list | `["Ingress"]` | Policy types used in the NetworkPolicy object. |
+
+#### Pdb
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.pdb.annotations | object | `{}` | Annotations to be added to app pdb. |
+| worker_ocr.pdb.enabled | bool | `false` | Deploy a PodDisruptionBudget for the app |
+| worker_ocr.pdb.labels | object | `{}` | Labels to be added to app pdb. |
+| worker_ocr.pdb.maxUnavailable | string | `""` | Number of pods that are unavailable after eviction as number or percentage (eg.: 50%). Has higher precedence over `worker_ocr.pdb.minAvailable`. |
+| worker_ocr.pdb.minAvailable | string | `""` | Number of pods that are available after eviction as number or percentage (eg.: 50%). One of `minAvailable` / `maxUnavailable` must be set when `pdb.enabled` is true - a budget of 0 is the same as having no budget at all, so leaving both empty fails at render time. |
+
+#### Probes
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.probes.livenessProbe | string | `nil` |  |
+| worker_ocr.probes.readinessProbe | string | `nil` |  |
+| worker_ocr.probes.startupProbe | string | `nil` |  |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.resources.limits.cpu | string | `"500m"` | CPU limit for the app. |
+| worker_ocr.resources.limits.memory | string | `"2Gi"` | Memory limit for the app. |
+| worker_ocr.resources.requests.cpu | string | `"100m"` | CPU request for the app. |
+| worker_ocr.resources.requests.memory | string | `"256Mi"` | Memory request for the app. |
+
+#### Service
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.service.enabled | bool | `false` | Whether or not to create a Service for the app. Set to `false` for components that don't accept traffic (e.g. a queue consumer with no `containerPort`). |
+| worker_ocr.service.extraPorts | list | `[]` | Extra service ports. |
+| worker_ocr.service.nodePort | int | `null` (allocated by Kubernetes) | Port used when type is `NodePort` to expose the service on the given node port. Left empty, Kubernetes allocates one from the configured node-port range, which avoids two releases of this chart colliding on the same hardcoded port. |
+| worker_ocr.service.port | int | `80` | Port used by the service. |
+| worker_ocr.service.portName | string | `"http"` | Port name used by the service. |
+| worker_ocr.service.protocol | string | `"TCP"` | Protocol used by the service. |
+| worker_ocr.service.type | string | `"ClusterIP"` | Type of service to create for the app. |
+
+#### ServiceAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.serviceAccount.annotations | object | `{}` | Annotations applied to created service account. |
+| worker_ocr.serviceAccount.automountServiceAccountToken | bool | `false` | Should the service account access token be automount in the pod. |
+| worker_ocr.serviceAccount.clusterRole.create | bool | `false` | Should the clusterRole be created. |
+| worker_ocr.serviceAccount.clusterRole.rules | list | `[]` | ClusterRole rules associated with the service account. |
+| worker_ocr.serviceAccount.create | bool | `false` | Create a service account. |
+| worker_ocr.serviceAccount.enabled | bool | `false` | Enable the service account. |
+| worker_ocr.serviceAccount.name | string | `""` | Service account name. |
+| worker_ocr.serviceAccount.role.create | bool | `false` | Should the role be created. |
+| worker_ocr.serviceAccount.role.rules | list | `[]` | Role rules associated with the service account. |
+
+#### Strategy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_ocr.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
+| worker_ocr.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
+| worker_ocr.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
+
+## Sources
+
+**Source code:**
+
+* <https://github.com/mitchou10/Maboulangerie>
+

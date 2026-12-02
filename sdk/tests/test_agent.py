@@ -13,6 +13,7 @@ class FakeBackend:
         self.calls: list[tuple[str, str, dict]] = []
         self.known: set[str] = set()
         self.status_override: int | None = None
+        self.body_override: dict | None = None
         self.unreachable = False
         self._next = 0
 
@@ -23,7 +24,7 @@ class FakeBackend:
         self.calls.append((request.method, request.url.path, body))
         assert request.headers["X-API-Key"] == "mbk_test"
         if self.status_override:
-            return httpx.Response(self.status_override)
+            return httpx.Response(self.status_override, json=self.body_override)
         path = request.url.path
         if path == "/api/registry/register":
             instance_id = body.get("instance_id")
@@ -203,3 +204,17 @@ def test_url_key_service_and_queue_are_all_required(
 
     with pytest.raises(ValueError, match=missing):
         ServiceAgent()
+
+
+def test_the_reason_of_a_refusal_is_logged(
+    backend: FakeBackend, caplog: pytest.LogCaptureFixture
+) -> None:
+    agent = make_agent(backend)
+    backend.status_override = 401
+    backend.body_override = {"detail": "This is an API key, not a worker key"}
+
+    with caplog.at_level("WARNING", logger="maboulangerie_sdk"):
+        agent.tick()
+
+    assert "HTTP 401" in caplog.text
+    assert "not a worker key" in caplog.text

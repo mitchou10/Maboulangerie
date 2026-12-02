@@ -626,3 +626,15 @@ async def test_an_admin_changes_removes_and_deletes_a_task_definition(
         await client.patch(f"/api/admin/services/{uuid.uuid4()}/tasks/x", json={})
     ).status_code == 404
     assert (await _find(client, name))["tasks"] == []
+
+
+async def test_an_api_key_used_as_a_worker_key_is_told_apart(client: httpx.AsyncClient) -> None:
+    sign_in_as(f"person-{uuid.uuid4()}@example.com", is_admin=False)
+    api_key = (await client.post("/api/me/api-keys", json={})).json()["key"]
+    response = await client.post(
+        "/api/registry/register",
+        json={"service": _name(), "queue": "q"},
+        headers={"X-API-Key": api_key},
+    )
+    assert response.status_code == 401
+    assert "not a worker key" in response.json()["detail"]

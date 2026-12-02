@@ -42,6 +42,8 @@ services:
       ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:-dev:ZGV2LW9ubHktZW5jcnlwdGlvbi1rZXktMzJieXRlcyE=}
       EMAIL_INDEX_KEY: ${EMAIL_INDEX_KEY:-ZGV2LW9ubHktZW1haWwtaW5kZXgta2V5LTMyYnl0ZSE=}
       REDIS_URL: redis://redis:6379/0
+      # Where the workers' queues live: the backend sends them the id of each task.
+      CELERY_BROKER_URL: redis://redis:6379/0
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_PUBLIC_URL: http://localhost:8080
       KEYCLOAK_REALM: maboulangerie
@@ -88,6 +90,26 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # The OCR worker (simulated). Not started by default: it needs a worker key, made in the
+  # administration ("Clés de worker"). Put it in .env as MABOULANGERIE_API_KEY, then:
+  #   docker compose --profile worker up -d --build worker-ocr
+  worker-ocr:
+    profiles: ["worker"]
+    build:
+      context: .
+      dockerfile: worker/ocr/Dockerfile
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      MABOULANGERIE_URL: http://backend:8000
+      MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.2

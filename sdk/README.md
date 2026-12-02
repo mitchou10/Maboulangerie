@@ -58,18 +58,23 @@ appelle le handler du bon nom, puis rend compte. Avec Celery :
 from maboulangerie_sdk import TaskContext
 from maboulangerie_sdk.celery import task_handler
 
+
 @task_handler(
     app,
-    "ocr",                                   # le nom de la tâche (par défaut : celui de la fonction)
+    "ocr",  # le nom de la tâche (par défaut : celui de la fonction)
     description="Lit un document.",
-    input_schema={"type": "object", "properties": {"s3_key": {"type": "string"}}, "required": ["s3_key"]},
+    input_schema={
+        "type": "object",
+        "properties": {"s3_key": {"type": "string"}},
+        "required": ["s3_key"],
+    },
     params_schema={"type": "object", "properties": {"threshold": {"type": "number"}}},
     output_schema={"type": "object", "properties": {"pages": {"type": "array"}}},
 )
 def ocr(task: TaskContext) -> dict:
-    task.info(f"Lecture de {task.input['s3_key']}")      # log
-    task.progress(1, 3, "page 1/3")                      # 33 %
-    return {"pages": [...]}                              # la sortie (validée contre output_schema)
+    task.info(f"Lecture de {task.input['s3_key']}")  # log
+    task.progress(1, 3, "page 1/3")  # 33 %
+    return {"pages": [...]}  # la sortie (validée contre output_schema)
 ```
 
 - Une fonction par tâche : un worker peut en exécuter plusieurs, chacune avec son contrat.

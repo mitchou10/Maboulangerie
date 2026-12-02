@@ -6,7 +6,7 @@ from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.registry import LAST_USED_REFRESH, hash_api_key, now
+from app.core.registry import CLIENT_KEY_PREFIX, LAST_USED_REFRESH, hash_api_key, now
 from app.db import get_db
 from app.models.service import WorkerKey
 
@@ -20,6 +20,13 @@ async def get_calling_key(
     )
     if not x_api_key:
         raise unauthorized
+    if x_api_key.startswith(CLIENT_KEY_PREFIX):
+        # The other kind of key, easy to mix up: say so rather than a bare "invalid".
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="This is an API key (mbc_...), not a worker key: make a worker key "
+            "(mbk_...) in the administration",
+        )
     key = (
         await db.execute(select(WorkerKey).where(WorkerKey.key_hash == hash_api_key(x_api_key)))
     ).scalar_one_or_none()

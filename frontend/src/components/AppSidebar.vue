@@ -1,0 +1,250 @@
+<script setup lang="ts">
+// Barre latérale : navigation principale en haut, profil (façon MilleFeuille) en bas, avec un
+// menu qui s'ouvre au-dessus et propose l'administration globale aux seuls admins plateforme.
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import { RouterLink, useRouter } from "vue-router";
+
+import { useAuth } from "@/composables/useAuth";
+
+const router = useRouter();
+const { userName, profile, isAdmin, logout } = useAuth();
+
+const menuOpen = ref(false);
+const wrapper = ref<HTMLElement>();
+
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value;
+}
+
+function closeMenu() {
+  menuOpen.value = false;
+}
+
+function onDocumentClick(event: MouseEvent) {
+  if (wrapper.value && !wrapper.value.contains(event.target as Node)) closeMenu();
+}
+
+onMounted(() => document.addEventListener("click", onDocumentClick));
+onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
+
+function goAdministration() {
+  closeMenu();
+  router.push({ name: "administration" });
+}
+
+async function onLogout() {
+  closeMenu();
+  await logout();
+}
+
+function initials(name: string): string {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part.charAt(0))
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+}
+</script>
+
+<template>
+  <aside class="app-sidebar" aria-label="Barre latérale">
+    <nav class="app-sidebar__nav" aria-label="Navigation principale">
+      <RouterLink to="/" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+        <VIcon name="ri-home-4-line" aria-hidden="true" />
+        <span>Accueil</span>
+      </RouterLink>
+      <RouterLink to="/groupes" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+        <VIcon name="ri-group-line" aria-hidden="true" />
+        <span>Groupes</span>
+      </RouterLink>
+    </nav>
+
+    <div ref="wrapper" class="app-sidebar__profile">
+      <div v-if="menuOpen" class="app-sidebar__menu" role="menu">
+        <div class="app-sidebar__menu-header">
+          <span class="app-sidebar__menu-name">{{ userName }}</span>
+          <span v-if="profile?.email" class="app-sidebar__menu-email">{{ profile.email }}</span>
+        </div>
+
+        <button
+          v-if="isAdmin"
+          type="button"
+          class="app-sidebar__menu-item"
+          role="menuitem"
+          @click="goAdministration"
+        >
+          <VIcon name="ri-shield-user-line" aria-hidden="true" />
+          <span>Administration</span>
+        </button>
+
+        <button
+          type="button"
+          class="app-sidebar__menu-item app-sidebar__menu-item--danger"
+          role="menuitem"
+          @click="onLogout"
+        >
+          <VIcon name="ri-logout-box-r-line" aria-hidden="true" />
+          <span>Se déconnecter</span>
+        </button>
+      </div>
+
+      <button type="button" class="app-sidebar__trigger" :aria-expanded="menuOpen" @click="toggleMenu">
+        <span class="app-sidebar__avatar" aria-hidden="true">{{ initials(userName) }}</span>
+        <span class="app-sidebar__name">{{ userName }}</span>
+        <VIcon :name="menuOpen ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" aria-hidden="true" />
+      </button>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.app-sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 260px;
+  flex-shrink: 0;
+  padding: 0.75rem;
+  background: var(--background-alt-grey);
+  border-right: 1px solid var(--border-default-grey);
+  box-sizing: border-box;
+}
+
+.app-sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1;
+}
+
+.app-sidebar__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--text-default-grey);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+
+.app-sidebar__nav-item:hover {
+  background: var(--background-alt-grey-hover);
+}
+
+.app-sidebar__nav-item--active {
+  background: var(--background-action-low-blue-france);
+  color: var(--text-active-blue-france);
+  font-weight: 600;
+}
+
+.app-sidebar__profile {
+  position: relative;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border-default-grey);
+  padding-top: 0.5rem;
+}
+
+.app-sidebar__menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem;
+  background: var(--background-default-grey);
+  border: 1px solid var(--border-default-grey);
+  border-radius: 0.5rem;
+  box-shadow: var(--overlap-shadow);
+  z-index: 10;
+}
+
+.app-sidebar__menu-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0.75rem 0.5rem;
+  border-bottom: 1px solid var(--border-default-grey);
+  margin-bottom: 0.25rem;
+}
+
+.app-sidebar__menu-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.app-sidebar__menu-email {
+  font-size: 0.75rem;
+  color: var(--text-mention-grey);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-sidebar__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.625rem 0.75rem;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-default-grey);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-family: inherit;
+}
+
+.app-sidebar__menu-item:hover {
+  background: var(--background-alt-grey-hover);
+}
+
+.app-sidebar__menu-item--danger {
+  color: var(--text-default-error);
+}
+
+.app-sidebar__trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: none;
+  color: var(--text-default-grey);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+}
+
+.app-sidebar__trigger:hover {
+  background: var(--background-alt-grey-hover);
+}
+
+.app-sidebar__avatar {
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-inverted-blue-france);
+  background: var(--background-action-high-blue-france);
+}
+
+.app-sidebar__name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+</style>

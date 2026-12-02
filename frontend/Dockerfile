@@ -2,7 +2,9 @@
 
 FROM node:25-alpine AS build
 WORKDIR /app
-RUN corepack enable
+# Node 25+ no longer bundles corepack; installing it from npm keeps this Dockerfile working
+# whichever Node version it is bumped to (this also still works on Node 22).
+RUN npm install -g corepack && corepack enable
 COPY package.json pnpm-lock.yaml* .dsfr.yml ./
 RUN pnpm install --frozen-lockfile
 COPY . .

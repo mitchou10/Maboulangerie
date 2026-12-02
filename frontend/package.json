@@ -29,6 +29,8 @@
     "vue-tsc": "^3.3.13"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["@gouvfr/dsfr"]
+    "onlyBuiltDependencies": [
+      "@gouvfr/dsfr"
+    ]
   }
 }

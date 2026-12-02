@@ -12,12 +12,17 @@ export interface MyGroup {
   name: string;
   description: string;
   role: GroupRole;
+  // Requests per minute, null = unlimited. `rateLimit` is the caller's own limit in the group,
+  // `groupRateLimit` the one shared by every member (which always applies on top).
+  rateLimit: number | null;
+  groupRateLimit: number | null;
 }
 
 export interface Group {
   id: string;
   name: string;
   description: string;
+  rateLimit: number | null;
   createdAt: string;
 }
 
@@ -25,14 +30,31 @@ export interface Member {
   id: string;
   email: string;
   role: GroupRole;
+  rateLimit: number | null;
   createdAt: string;
 }
+
+// Every list endpoint is paginated (limit/offset) and answers { items, total, limit, offset }.
+export const PAGE_SIZE = 12;
+
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+}
+
+interface RawPage {
+  items: Record<string, unknown>[];
+  total: number;
+}
+
+const pageQuery = (page: number) => `?limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
 
 function mapGroup(raw: Record<string, unknown>): Group {
   return {
     id: raw.id as string,
     name: raw.name as string,
     description: raw.description as string,
+    rateLimit: raw.rate_limit as number | null,
     createdAt: raw.created_at as string,
   };
 }
@@ -43,6 +65,8 @@ function mapMyGroup(raw: Record<string, unknown>): MyGroup {
     name: raw.name as string,
     description: raw.description as string,
     role: raw.role as GroupRole,
+    rateLimit: raw.rate_limit as number | null,
+    groupRateLimit: raw.group_rate_limit as number | null,
   };
 }
 
@@ -51,32 +75,37 @@ function mapMember(raw: Record<string, unknown>): Member {
     id: raw.id as string,
     email: raw.email as string,
     role: raw.role as GroupRole,
+    rateLimit: raw.rate_limit as number | null,
     createdAt: raw.created_at as string,
   };
 }
 
 const myGroups = ref<MyGroup[]>([]);
+const myGroupsTotal = ref(0);
 const allGroups = ref<Group[]>([]);
+const allGroupsTotal = ref(0);
 const loading = ref(false);
 
 export function useGroups() {
   // Groups the current user belongs to, with their role in each - the sidebar's "Groupes" page.
-  const fetchMine = async () => {
+  const fetchMine = async (page = 0) => {
     loading.value = true;
     try {
-      const raw = await apiFetch<Record<string, unknown>[]>("/api/groups/mine");
-      myGroups.value = raw.map(mapMyGroup);
+      const raw = await apiFetch<RawPage>(`/api/groups/mine${pageQuery(page)}`);
+      myGroups.value = raw.items.map(mapMyGroup);
+      myGroupsTotal.value = raw.total;
     } finally {
       loading.value = false;
     }
   };
 
   // Every group - platform admin only (see /api/groups), used by the Administration page.
-  const fetchAll = async () => {
+  const fetchAll = async (page = 0) => {
     loading.value = true;
     try {
-      const raw = await apiFetch<Record<string, unknown>[]>("/api/groups");
-      allGroups.value = raw.map(mapGroup);
+      const raw = await apiFetch<RawPage>(`/api/groups${pageQuery(page)}`);
+      allGroups.value = raw.items.map(mapGroup);
+      allGroupsTotal.value = raw.total;
     } finally {
       loading.value = false;
     }
@@ -87,14 +116,13 @@ export function useGroups() {
       method: "POST",
       body: JSON.stringify({ name, description }),
     });
-    const group = mapGroup(created);
-    allGroups.value = [...allGroups.value, group].sort((a, b) => a.name.localeCompare(b.name));
-    return group;
+    allGroupsTotal.value += 1;
+    return mapGroup(created);
   };
 
-  const fetchMembers = async (groupId: string): Promise<Member[]> => {
-    const raw = await apiFetch<Record<string, unknown>[]>(`/api/groups/${groupId}/members`);
-    return raw.map(mapMember);
+  const fetchMembers = async (groupId: string, page = 0): Promise<Paginated<Member>> => {
+    const raw = await apiFetch<RawPage>(`/api/groups/${groupId}/members${pageQuery(page)}`);
+    return { items: raw.items.map(mapMember), total: raw.total };
   };
 
   const addMember = async (groupId: string, email: string, role: GroupRole): Promise<Member> => {
@@ -105,12 +133,39 @@ export function useGroups() {
     return mapMember(created);
   };
 
+  // Platform admin only. Both lists are patched in place so an open modal reflects the change.
+  const setGroupRateLimit = async (groupId: string, rateLimit: number | null): Promise<void> => {
+    await apiFetch(`/api/groups/${groupId}/rate-limit`, {
+      method: "PATCH",
+      body: JSON.stringify({ rate_limit: rateLimit }),
+    });
+    allGroups.value = allGroups.value.map((g) => (g.id === groupId ? { ...g, rateLimit } : g));
+    myGroups.value = myGroups.value.map((g) =>
+      g.id === groupId ? { ...g, groupRateLimit: rateLimit } : g,
+    );
+  };
+
+  // Group admin (or platform admin). The group's own limit still applies on top of it.
+  const setMemberRateLimit = async (
+    groupId: string,
+    memberId: string,
+    rateLimit: number | null,
+  ): Promise<Member> =>
+    mapMember(
+      await apiFetch<Record<string, unknown>>(
+        `/api/groups/${groupId}/members/${memberId}/rate-limit`,
+        { method: "PATCH", body: JSON.stringify({ rate_limit: rateLimit }) },
+      ),
+    );
+
   const removeMember = (groupId: string, memberId: string): Promise<void> =>
     apiFetch<void>(`/api/groups/${groupId}/members/${memberId}`, { method: "DELETE" });
 
   return {
     myGroups,
+    myGroupsTotal,
     allGroups,
+    allGroupsTotal,
     loading: computed(() => loading.value),
     fetchMine,
     fetchAll,
@@ -118,5 +173,7 @@ export function useGroups() {
     fetchMembers,
     addMember,
     removeMember,
+    setGroupRateLimit,
+    setMemberRateLimit,
   };
 }

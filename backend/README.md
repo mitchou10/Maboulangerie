@@ -85,10 +85,22 @@ Deux tables pour l'instant (voir [app/models/group.py](app/models/group.py)) :
 - **`user_groups`** : l'appartenance d'une personne à un groupe. La personne est identifiée par
   son e-mail (chiffré en base) : pas de table `users` séparée, l'identité vit dans Keycloak.
   `email_index` est l'empreinte de l'e-mail, utilisée pour retrouver une adhésion sans déchiffrer
-  (et pour empêcher qu'une même adresse rejoigne deux fois le même groupe).
+  (et pour empêcher qu'une même adresse rejoigne deux fois le même groupe). `role` (`admin` ou
+  `member`) donne les droits de la personne **au sein de ce groupe précis**.
 
-Seul un admin Keycloak peut créer un groupe ou y ajouter une personne (règle appliquée au niveau
-de l'API, pas encore écrite à ce stade - uniquement le modèle de données pour l'instant).
+Routes (voir [app/routers/groups.py](app/routers/groups.py)) :
+
+| Méthode | Route                              | Qui peut y accéder                                  |
+| ------- | ----------------------------------- | ---------------------------------------------------- |
+| POST    | `/api/groups`                       | Admin Keycloak uniquement (`admin`/`realm-admin`)     |
+| GET     | `/api/groups`                       | Admin Keycloak uniquement                             |
+| GET     | `/api/groups/{id}/members`          | Admin Keycloak, ou un membre `role=admin` du groupe   |
+| POST    | `/api/groups/{id}/members`          | Admin Keycloak, ou un membre `role=admin` du groupe   |
+| DELETE  | `/api/groups/{id}/members/{id}`     | Admin Keycloak, ou un membre `role=admin` du groupe   |
+
+Un admin de groupe (`role=admin`) peut donc ajouter quelqu'un dans son groupe avec le rôle de son
+choix, sans avoir besoin du rôle `admin` Keycloak global. Seule la création d'un groupe reste
+réservée à l'admin Keycloak.
 
 ## Migrations
 

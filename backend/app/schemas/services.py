@@ -4,7 +4,7 @@ from uuid import UUID
 
 from jsonschema.exceptions import SchemaError
 from jsonschema.validators import validator_for
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 ServiceStatus = Literal["healthy", "degraded", "down", "pending"]
 
@@ -37,13 +37,25 @@ class ServiceCreate(BaseModel):
     description: str = ""
     # The queue its workers consume; one queue can only belong to one service.
     queue: str | None = Field(default=None, min_length=1, max_length=100)
+
+
+class ServiceUpdate(BaseModel):
+    description: str | None = None
+
+
+class TaskDefinition(BaseModel):
+    """A kind of task a worker declares when it registers: how to point at it, and its contract."""
+
+    name: str = Field(min_length=1, max_length=100, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    description: str = Field(default="", max_length=1000)
+    # JSON Schema documents: what `input` and `params` must look like, and what comes back.
     input_schema: JsonSchema | None = None
     params_schema: JsonSchema | None = None
     output_schema: JsonSchema | None = None
 
 
-class ServiceUpdate(BaseModel):
-    """Only the fields sent change; a schema set to null is removed (that is how a service gets to
+class TaskDefinitionUpdate(BaseModel):
+    """Only the fields sent change; a schema set to null is removed (that is how a task gets to
     declare a new contract: workers can't replace one that differs)."""
 
     description: str | None = None
@@ -52,14 +64,23 @@ class ServiceUpdate(BaseModel):
     output_schema: JsonSchema | None = None
 
 
+class TaskDefinitionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    description: str
+    input_schema: dict | None
+    params_schema: dict | None
+    output_schema: dict | None
+
+
 class ServiceRead(BaseModel):
     id: UUID
     name: str
     description: str
     queue: str | None
-    input_schema: dict | None
-    params_schema: dict | None
-    output_schema: dict | None
+    # The kinds of task it runs, as declared by its workers.
+    tasks: list[TaskDefinitionRead]
     # Instances that registered and answer a heartbeat now / that registered but went silent.
     alive_instances: int
     silent_instances: int
@@ -116,11 +137,18 @@ class RegisterRequest(BaseModel):
     # The queue this worker consumes, which the service owns: another service can't use it, and
     # neither can this one change it once set.
     queue: str = Field(min_length=1, max_length=100)
-    # The contract of the service (JSON Schema). The first worker to declare it sets it; a worker
+    # The tasks this worker can run. The first worker to declare a task sets its contract; a worker
     # declaring a different one is refused, so the contract can't change by accident.
-    input_schema: JsonSchema | None = None
-    params_schema: JsonSchema | None = None
-    output_schema: JsonSchema | None = None
+    tasks: list[TaskDefinition] = Field(default_factory=list, max_length=100)
+
+    @field_validator("tasks")
+    @classmethod
+    def _names_are_unique(cls, tasks: list[TaskDefinition]) -> list[TaskDefinition]:
+        names = [task.name.lower() for task in tasks]
+        if len(names) != len(set(names)):
+            raise ValueError("Two tasks have the same name")
+        return tasks
+
     # Only to take an instance back after the backend forgot it: the backend gives the id.
     instance_id: str | None = Field(default=None, min_length=1, max_length=200)
     version: str = Field(default="", max_length=100)
@@ -148,9 +176,7 @@ class ServiceAccessRead(BaseModel):
 
 
 class MyServiceRead(ServiceAccessRead):
-    input_schema: dict | None
-    params_schema: dict | None
-    output_schema: dict | None
+    tasks: list[TaskDefinitionRead]
     # The caller's groups that give them access to it.
     groups: list[str]
 

@@ -18,15 +18,18 @@ from app.core.registry import alive_cutoff, forget_cutoff, generate_api_key, now
 from app.core.security.factory import RequestContext, get_current_user
 from app.core.service_queue import ensure_queue_is_free
 from app.core.service_stats import service_stats_statement, silent_of, status_of
+from app.core.service_tasks import SCHEMA_FIELDS, definitions_of, find_definition
 from app.db import get_db
 from app.models.group import Group
-from app.models.service import GroupService, Service, ServiceInstance, WorkerKey
+from app.models.service import GroupService, Service, ServiceInstance, ServiceTask, WorkerKey
 from app.schemas.groups import GroupRead
 from app.schemas.services import (
     InstanceRead,
     ServiceCreate,
     ServiceRead,
     ServiceUpdate,
+    TaskDefinitionRead,
+    TaskDefinitionUpdate,
     WorkerKeyCreate,
     WorkerKeyCreated,
     WorkerKeyRead,
@@ -52,16 +55,14 @@ router = APIRouter(
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
-def _to_read(row) -> ServiceRead:
+def _to_read(row, tasks: list[TaskDefinitionRead]) -> ServiceRead:
     service: Service = row.Service
     return ServiceRead(
         id=service.id,
         name=service.name,
         description=service.description,
         queue=service.queue,
-        input_schema=service.input_schema,
-        params_schema=service.params_schema,
-        output_schema=service.output_schema,
+        tasks=tasks,
         alive_instances=row.alive,
         silent_instances=silent_of(row),
         status=status_of(row),
@@ -75,7 +76,7 @@ async def _read_one(service_id: UUID, db: AsyncSession) -> ServiceRead:
     row = (await db.execute(service_stats_statement().where(Service.id == service_id))).first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found")
-    return _to_read(row)
+    return _to_read(row, (await definitions_of(db, [service_id]))[service_id])
 
 
 async def _get_or_404(service_id: UUID, db: AsyncSession) -> Service:
@@ -94,9 +95,6 @@ async def create_service(payload: ServiceCreate, db: DbSession) -> ServiceRead:
         name=payload.name.strip(),
         description=payload.description,
         queue=queue,
-        input_schema=payload.input_schema,
-        params_schema=payload.params_schema,
-        output_schema=payload.output_schema,
     )
     db.add(service)
     try:
@@ -115,8 +113,12 @@ async def list_services(db: DbSession, page: PaginationDep) -> Page[ServiceRead]
     rows, total = await paginate(
         db, service_stats_statement().order_by(Service.name, Service.id), page
     )
+    tasks = await definitions_of(db, [row.Service.id for row in rows])
     return Page(
-        items=[_to_read(row) for row in rows], total=total, limit=page.limit, offset=page.offset
+        items=[_to_read(row, tasks[row.Service.id]) for row in rows],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
     )
 
 
@@ -128,18 +130,43 @@ async def get_service(service_id: UUID, db: DbSession) -> ServiceRead:
 @router.patch("/{service_id}", response_model=ServiceRead)
 async def update_service(service_id: UUID, payload: ServiceUpdate, db: DbSession) -> ServiceRead:
     service = await _get_or_404(service_id, db)
-    sent = payload.model_fields_set
     if payload.description is not None:
         service.description = payload.description
-    # An explicit null removes a schema; leaving the field out keeps it.
-    if "input_schema" in sent:
-        service.input_schema = payload.input_schema
-    if "params_schema" in sent:
-        service.params_schema = payload.params_schema
-    if "output_schema" in sent:
-        service.output_schema = payload.output_schema
     await db.commit()
     return await _read_one(service_id, db)
+
+
+async def _definition_or_404(service_id: UUID, name: str, db: AsyncSession) -> ServiceTask:
+    await _get_or_404(service_id, db)
+    task = await find_definition(db, service_id, name)
+    if task is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
+    return task
+
+
+@router.patch("/{service_id}/tasks/{name}", response_model=TaskDefinitionRead)
+async def update_task_definition(
+    service_id: UUID, name: str, payload: TaskDefinitionUpdate, db: DbSession
+) -> ServiceTask:
+    """Changes a task's contract. A schema sent as null is removed, which lets a worker declare a
+    new one; a field left out is kept."""
+    task = await _definition_or_404(service_id, name, db)
+    sent = payload.model_fields_set
+    if payload.description is not None:
+        task.description = payload.description
+    for field in SCHEMA_FIELDS:
+        if field in sent:
+            setattr(task, field, getattr(payload, field))
+    await db.commit()
+    await db.refresh(task)
+    return task
+
+
+@router.delete("/{service_id}/tasks/{name}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_task_definition(service_id: UUID, name: str, db: DbSession) -> None:
+    """Forgets a task kind (the tasks already run keep their history)."""
+    await db.delete(await _definition_or_404(service_id, name, db))
+    await db.commit()
 
 
 @router.delete("/{service_id}", status_code=status.HTTP_204_NO_CONTENT)

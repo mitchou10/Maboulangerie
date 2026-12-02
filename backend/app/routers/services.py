@@ -12,6 +12,7 @@ from app.core.pagination import Page, PaginationDep, paginate
 from app.core.security.factory import RequestContext, get_current_user
 from app.core.service_access import accessible_service_ids
 from app.core.service_stats import service_stats_statement, status_of
+from app.core.service_tasks import definitions_of
 from app.db import get_db
 from app.models.group import Group, UserGroup
 from app.models.service import GroupService
@@ -70,15 +71,14 @@ async def list_my_services(
         for service_id, name in links.all():
             group_names[service_id].append(name)
 
+    tasks = await definitions_of(db, [row.Service.id for row in rows])
     items = [
         MyServiceRead(
             id=row.Service.id,
             name=row.Service.name,
             description=row.Service.description,
             status=status_of(row),
-            input_schema=row.Service.input_schema,
-            params_schema=row.Service.params_schema,
-            output_schema=row.Service.output_schema,
+            tasks=tasks[row.Service.id],
             groups=group_names[row.Service.id],
         )
         for row in rows

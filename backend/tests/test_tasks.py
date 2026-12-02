@@ -63,8 +63,8 @@ async def _service(client: httpx.AsyncClient, *, schemas: bool = True) -> dict:
     headers = await _worker_key(client)
     name = f"svc-{uuid.uuid4()}"
     body: dict = {"service": name, "queue": f"q-{uuid.uuid4()}"}
-    if schemas:
-        body |= {"input_schema": INPUT, "params_schema": PARAMS, "output_schema": OUTPUT}
+    contract = {"input_schema": INPUT, "params_schema": PARAMS, "output_schema": OUTPUT}
+    body["tasks"] = [{"name": "read", **(contract if schemas else {})}, {"name": "classify"}]
     assert (
         await client.post("/api/registry/register", json=body, headers=headers)
     ).status_code == 200
@@ -82,9 +82,11 @@ async def _member_of_a_group_with(client: httpx.AsyncClient, service: dict) -> s
     return baker
 
 
-async def _create(client: httpx.AsyncClient, service: dict, **body) -> httpx.Response:
+async def _create(
+    client: httpx.AsyncClient, service: dict, name: str = "read", **body
+) -> httpx.Response:
     payload = {"input": {"s3_key": "scans/a.pdf"}, "params": {"threshold": 0.5}, **body}
-    return await client.post(f"/api/services/{service['id']}/tasks", json=payload)
+    return await client.post(f"/api/services/{service['id']}/tasks/{name}", json=payload)
 
 
 # --- creating ---------------------------------------------------------------------------------
@@ -102,6 +104,7 @@ async def test_a_member_creates_a_task_that_is_handed_to_the_services_queue(
     assert response.status_code == 202
     task = response.json()
     assert (task["status"], task["progress"]) == ("pending", 0)
+    assert (task["service_name"], task["task_name"]) == (service["name"], "read")
     assert task["input"] == {"s3_key": "scans/a.pdf"}
     assert (task["started_at"], task["finished_at"]) == (None, None)
     assert task["created_at"] is not None
@@ -131,6 +134,30 @@ async def test_input_and_params_must_match_the_declared_schemas(
     assert "s3_key" in bad_input.json()["detail"]
     assert "params" in bad_params.json()["detail"]
     assert dispatcher.sent == []
+
+
+async def test_a_task_the_service_did_not_declare_is_unknown(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    sign_in_as(ADMIN, is_admin=True)
+
+    assert (await _create(client, service, "nope")).status_code == 404
+    assert dispatcher.sent == []
+    # The name is matched ignoring case, and the stored name is the declared one.
+    created = await _create(client, service, "READ")
+    assert (created.status_code, created.json()["task_name"]) == (202, "read")
+
+
+async def test_each_task_has_its_own_contract(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    sign_in_as(ADMIN, is_admin=True)
+
+    # "read" needs an s3_key; "classify" declared nothing, so it takes anything.
+    assert (await _create(client, service, "read", input={})).status_code == 422
+    assert (await _create(client, service, "classify", input={})).status_code == 202
 
 
 async def test_a_service_without_schemas_takes_anything(
@@ -171,6 +198,7 @@ async def test_a_worker_takes_the_task_reports_and_completes_it(
 
     started = await client.post(f"{base}/start", headers=headers)
     assert started.status_code == 200
+    assert started.json()["name"] == "read"  # the worker picks the handler of that name
     assert started.json()["input"] == {"s3_key": "scans/a.pdf"}
     assert started.json()["params"] == {"threshold": 0.5}
 
@@ -352,7 +380,7 @@ async def test_a_group_key_creates_and_sees_the_groups_tasks(
     app.dependency_overrides.pop(get_current_user, None)
     headers = {"X-API-Key": key}
     created = await client.post(
-        f"/api/services/{service['id']}/tasks",
+        f"/api/services/{service['id']}/tasks/read",
         json={"input": {"s3_key": "k"}},
         headers=headers,
     )

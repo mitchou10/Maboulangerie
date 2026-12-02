@@ -23,6 +23,7 @@ from app.core.registry import (
 )
 from app.core.service_auth import CallingKey, key_allows
 from app.core.service_queue import ensure_queue_is_free
+from app.core.service_tasks import declare_tasks
 from app.db import get_db
 from app.models.service import Service, ServiceInstance
 from app.schemas.services import HeartbeatRequest, RegisterRequest, RegisterResponse
@@ -30,18 +31,6 @@ from app.schemas.services import HeartbeatRequest, RegisterRequest, RegisterResp
 router = APIRouter(prefix="/registry", tags=["Registry (workers)"])
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
-
-
-def _check_contract(service: Service, payload: RegisterRequest) -> None:
-    """A worker may declare the contract of a service that has none, never replace one that is set
-    (an admin removes it first): workers of one service must agree on what it takes and gives."""
-    for field in ("input_schema", "params_schema", "output_schema"):
-        declared, current = getattr(payload, field), getattr(service, field)
-        if declared is not None and current is not None and declared != current:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f"The {field} differs from the one declared for '{service.name}'",
-            )
 
 
 async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> Service:
@@ -61,19 +50,8 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
             status_code=status.HTTP_409_CONFLICT,
             detail=f"The service '{service.name}' already uses the queue '{service.queue}'",
         )
-    if service is not None:
-        _check_contract(service, payload)
     if service is None:
-        db.add(
-            Service(
-                name=name,
-                description=payload.description,
-                queue=queue,
-                input_schema=payload.input_schema,
-                params_schema=payload.params_schema,
-                output_schema=payload.output_schema,
-            )
-        )
+        db.add(Service(name=name, description=payload.description, queue=queue))
         try:
             await db.flush()
         except IntegrityError:
@@ -84,9 +62,6 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
             service = await find()
     else:
         service.queue = service.queue or queue
-        service.input_schema = service.input_schema or payload.input_schema
-        service.params_schema = service.params_schema or payload.params_schema
-        service.output_schema = service.output_schema or payload.output_schema
         if not service.description and payload.description:
             # Never overwrite a description an admin wrote: only fill an empty one.
             service.description = payload.description
@@ -112,6 +87,7 @@ async def register(payload: RegisterRequest, key: CallingKey, db: DbSession) -> 
             detail="This key is not allowed to register this service",
         )
     service = await _get_or_create_service(payload, db)
+    await declare_tasks(db, service, payload.tasks)
     current = now()
 
     instance_id = payload.instance_id or str(uuid.uuid4())

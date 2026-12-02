@@ -2,6 +2,7 @@
 
   * ``services``          - what is registered. A service appears when a worker first registers
     for it (or when an admin creates it through the API); nobody sets how many instances it has.
+  * ``service_tasks``     - the kinds of task the service runs, each with its JSON Schema contract.
   * ``worker_keys``       - what a worker presents to register: not tied to one service, but may be
     limited to one by name. Only a hash is stored.
   * ``service_instances`` - the running copies. The backend gives each its id when it registers,
@@ -46,15 +47,34 @@ class Service(UUIDMixin, TimestampMixin, Base):
     # The queue this service's workers consume. One queue belongs to one service: two services
     # can't share it (their workers would take each other's tasks). NULL until one is declared.
     queue: Mapped[str | None] = mapped_column(String, nullable=True)
-    # What the service takes and gives back, as JSON Schema documents (NULL = not declared yet).
-    input_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    params_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    output_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
 # Two services don't differ only by case, nor do two queues.
 Index("ux_services_lower_name", func.lower(Service.name), unique=True)
 Index("ux_services_lower_queue", func.lower(Service.queue), unique=True)
+
+
+class ServiceTask(UUIDMixin, TimestampMixin, Base):
+    """A kind of task a service can run, declared by its workers: a name to point at it, and its
+    contract as JSON Schema documents (NULL = not declared)."""
+
+    __tablename__ = "service_tasks"
+
+    service_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("services.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    input_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    params_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    output_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+
+
+# A service has one task of a given name, whatever the case.
+Index("ux_service_tasks_name", ServiceTask.service_id, func.lower(ServiceTask.name), unique=True)
 
 
 class WorkerKey(UUIDMixin, TimestampMixin, Base):

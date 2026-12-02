@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.models.group import GroupRole
 
@@ -17,6 +17,7 @@ class GroupRead(BaseModel):
     id: UUID
     name: str
     description: str
+    rate_limit: int | None
     created_at: datetime
 
 
@@ -27,6 +28,9 @@ class MyGroupRead(BaseModel):
     name: str
     description: str
     role: GroupRole
+    # The caller's own limit within the group, and the one shared by the whole group.
+    rate_limit: int | None
+    group_rate_limit: int | None
 
 
 class MemberAdd(BaseModel):
@@ -40,4 +44,11 @@ class MemberRead(BaseModel):
     id: UUID
     email: str
     role: GroupRole
+    rate_limit: int | None
     created_at: datetime
+
+
+class RateLimitUpdate(BaseModel):
+    """Requests allowed per minute; `null` removes the limit."""
+
+    rate_limit: int | None = Field(ge=1)

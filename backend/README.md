@@ -97,10 +97,29 @@ Routes (voir [app/routers/groups.py](app/routers/groups.py)) :
 | GET     | `/api/groups/{id}/members`          | Admin Keycloak, ou un membre `role=admin` du groupe   |
 | POST    | `/api/groups/{id}/members`          | Admin Keycloak, ou un membre `role=admin` du groupe   |
 | DELETE  | `/api/groups/{id}/members/{id}`     | Admin Keycloak, ou un membre `role=admin` du groupe   |
+| PATCH   | `/api/groups/{id}/rate-limit`       | Admin Keycloak uniquement                             |
+| PATCH   | `/api/groups/{id}/members/{id}/rate-limit` | Admin Keycloak, ou un membre `role=admin` du groupe |
 
 Un admin de groupe (`role=admin`) peut donc ajouter quelqu'un dans son groupe avec le rôle de son
 choix, sans avoir besoin du rôle `admin` Keycloak global. Seule la création d'un groupe reste
 réservée à l'admin Keycloak.
+
+## Rate limiting
+
+Basé sur le SDK Redis officiel ([`fastapi-redis-sdk`](https://github.com/redis/fastapi-redis-sdk),
+module `redis_fastapi`, pool async initialisé via `REDIS_URL`). Son `rate_limit()` impose une limite
+fixe par route ; comme les limites vivent ici en base et changent à chaud, on utilise son API
+impérative `RateLimitBackend.hit` (voir `app/core/rate_limit.py`).
+
+- Chaque **groupe** a une limite (`rate_limit`, requêtes/minute, `null` = illimité) partagée par
+  tous ses membres. Seul un admin Keycloak la modifie.
+- Chaque **membre** peut avoir sa propre limite, fixée par l'admin de son groupe (ou un admin
+  Keycloak).
+- Une requête compte sur le compteur du membre puis sur celui du groupe, pour chacun de ses
+  groupes : le membre est donc toujours plafonné par la limite du groupe, même si la sienne est
+  plus haute. Au-delà : `429` avec `Retry-After`.
+- Appliqué aujourd'hui au routeur `/api/groups` ; pour protéger un futur endpoint, ajouter
+  `dependencies=[Depends(enforce_group_rate_limits)]`.
 
 ## Migrations
 

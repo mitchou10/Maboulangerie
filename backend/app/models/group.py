@@ -3,13 +3,17 @@
 Only a Keycloak admin can create a group. Adding a member is open to the platform admin too, but
 also to any existing member of that group with role=admin (enforced in app.routers.groups, not
 here).
+
+Rate limits (requests per minute, ``None`` = unlimited): a group has one shared by all its members
+(only a platform admin sets it); each membership has its own, set by the group's admin. A member
+is therefore capped by their own limit *and* by the group's - see app.core.rate_limit.
 """
 
 import enum
 import uuid
 
 from sqlalchemy import Enum as SAEnum
-from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, func
+from sqlalchemy import ForeignKey, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -29,6 +33,8 @@ class Group(UUIDMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String, nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    # Requests per minute shared by every member of the group. NULL = no group-wide limit.
+    rate_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 # Two groups don't differ only by case.
@@ -66,3 +72,6 @@ class UserGroup(UUIDMixin, TimestampMixin, Base):
         default=GroupRole.MEMBER,
         server_default=GroupRole.MEMBER.value,
     )
+    # Requests per minute for this member alone, set by the group's admin. NULL = no personal limit
+    # (the group's own limit still applies).
+    rate_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)

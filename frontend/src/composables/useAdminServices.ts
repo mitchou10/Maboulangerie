@@ -17,6 +17,9 @@ export interface AdminService {
   // La queue que consomment ses workers ; elle n'appartient qu'à ce service. null tant qu'aucun
   // worker n'en a déclaré.
   queue: string | null;
+  // Le contrat du service, en JSON Schema ; null tant qu'un worker ne l'a pas déclaré.
+  inputSchema: Record<string, unknown> | null;
+  outputSchema: Record<string, unknown> | null;
   aliveInstances: number;
   // Registered but no longer answering (not yet forgotten).
   silentInstances: number;
@@ -74,6 +77,8 @@ function mapService(raw: Raw): AdminService {
     name: raw.name as string,
     description: raw.description as string,
     queue: raw.queue as string | null,
+    inputSchema: raw.input_schema as Record<string, unknown> | null,
+    outputSchema: raw.output_schema as Record<string, unknown> | null,
     aliveInstances: raw.alive_instances as number,
     silentInstances: raw.silent_instances as number,
     status: raw.status as ServiceStatus,

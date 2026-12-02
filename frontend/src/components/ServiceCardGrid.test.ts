@@ -10,6 +10,8 @@ const service = (overrides: Partial<AdminService>): AdminService => ({
   name: "OCR",
   description: "",
   queue: "ocr",
+  inputSchema: null,
+  outputSchema: null,
   aliveInstances: 2,
   silentInstances: 1,
   status: "degraded",

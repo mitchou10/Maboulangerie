@@ -16,6 +16,10 @@ RUN useradd --create-home --uid 1000 maboulangerie
 WORKDIR /app
 COPY --from=builder --chown=maboulangerie:maboulangerie /app/.venv /app/.venv
 COPY --from=builder --chown=maboulangerie:maboulangerie /app/app /app/app
+# Needed at runtime, not just build time: `alembic upgrade head` runs against the deployed image
+# (the `migrate` one-shot service in docker-compose), so the migration scripts travel with it.
+COPY --chown=maboulangerie:maboulangerie migrations ./migrations
+COPY --chown=maboulangerie:maboulangerie alembic.ini ./
 USER maboulangerie
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000

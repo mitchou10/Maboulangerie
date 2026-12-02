@@ -76,8 +76,23 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # app/models/ tests run against a real, migrated Postgres.
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: maboulangerie
+          POSTGRES_PASSWORD: maboulangerie
+          POSTGRES_DB: maboulangerie
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U maboulangerie"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       REDIS_URL: redis://localhost:6379/0
+      DATABASE_URL: postgresql+asyncpg://maboulangerie:maboulangerie@localhost:5432/maboulangerie
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -92,6 +107,10 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: uv sync --group dev
+
+      - name: Apply database migrations
+        working-directory: backend
+        run: uv run alembic upgrade head
 
       - name: Run tests
         working-directory: backend

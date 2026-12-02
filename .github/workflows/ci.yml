@@ -36,6 +36,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       worker_ocr: ${{ steps.filter.outputs.worker_ocr }}
       ci: ${{ steps.filter.outputs.ci }}
+      helm: ${{ steps.filter.outputs.helm }}
       services: ${{ steps.services.outputs.services }}
     steps:
       - name: Checks-out repository
@@ -55,6 +56,9 @@ jobs:
               - 'sdk/**'
             ci:
               - '.github/workflows/**'
+            helm:
+              - 'maboulangerie/**'
+              - 'ct.yaml'
 
       - name: Select images to build
         id: services
@@ -266,6 +270,17 @@ jobs:
       FAIL_ON_ERROR: true
       TRIVYIGNORES: .trivyignore.yaml
 
+  lint-helm:
+    uses: dnum-mi/fabnum-cicd/.github/workflows/lint-helm.yml@v0
+    needs:
+      - path-filter
+    if: ${{ needs.path-filter.outputs.helm == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    permissions:
+      contents: read
+    with:
+      CT_CONF_PATH: ct.yaml
+      CHARTS_DIR: maboulangerie
+
   # Workaround for required status check in protection branches (see. https://github.com/orgs/community/discussions/13690)
   all-jobs-passed:
     name: Check jobs status
@@ -286,6 +301,7 @@ jobs:
       - build-docker
       - scan-trivy-images
       - gate-trivy-images
+      - lint-helm
     steps:
       - name: Check status of all required jobs
         run: |-

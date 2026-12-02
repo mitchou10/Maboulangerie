@@ -1,0 +1,8 @@
+# chart-testing configuration for the maboulangerie monorepo chart.
+# The chart lives at the repo root in maboulangerie/, not in charts/.
+chart-dirs:
+  - maboulangerie
+check-version-increment: false
+validate-maintainers: false
+validate-chart-schema: true
+validate-yaml: true

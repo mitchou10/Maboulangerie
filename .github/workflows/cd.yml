@@ -159,6 +159,45 @@ jobs:
       TRIVYIGNORES: .trivyignore.yaml
       CATEGORY: trivy-image-${{ matrix.service }}
 
+  # Bump the Helm chart version + appVersion in Chart.yaml, then commit the bump directly on the
+  # release branch (local mode). Runs after build-docker so APP_VERSION is the version
+  # release-please just cut. The commit uses the 'chore(chart):' prefix so release-please does not
+  # pick it up as a release-worthy change.
+  bump-chart:
+    uses: dnum-mi/fabnum-cicd/.github/workflows/update-helm-chart.yml@v0
+    needs:
+      - expose-vars
+      - release
+      - build-docker
+    if: ${{ needs.release.outputs.release-created == 'true' }}
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      RUN_MODE: local
+      CHART_DIR: .
+      CHART_NAME: maboulangerie
+      APP_VERSION: ${{ needs.release.outputs.version }}
+      UPGRADE_TYPE: auto
+      PRERELEASE_IDENTIFIER: rc
+
+  # Package the chart and push it to the GitHub Container Registry as an OCI artifact.
+  # CHECKOUT_REF picks up the bump commit so the published chart carries the new version.
+  release-chart:
+    uses: dnum-mi/fabnum-cicd/.github/workflows/release-helm-local.yml@v0
+    needs:
+      - expose-vars
+      - release
+      - bump-chart
+    if: ${{ needs.release.outputs.release-created == 'true' }}
+    permissions:
+      contents: read
+      packages: write
+    with:
+      CHARTS_DIR: .
+      CHART_NAME: maboulangerie
+      CHECKOUT_REF: ${{ needs.bump-chart.outputs.commit-sha }}
+
   # Must be the LAST job: keeps dev = main + unreleased work after a release. `needs:` lists only
   # the job that commits to main - release - so a failed build or a failed scan cannot skip the sync.
   sync-prerelease-branch:
@@ -166,6 +205,9 @@ jobs:
     needs:
       - expose-vars
       - release
+      # bump-chart pushes the 'chore(chart): release' commit to main: the sync must run after it,
+      # or dev misses that commit and the next release's "Assert dev is in sync" job fails.
+      - bump-chart
     if: ${{ github.ref_name == needs.expose-vars.outputs.RELEASE_BRANCH && needs.release.outputs.release-created == 'true' }}
     permissions:
       contents: write

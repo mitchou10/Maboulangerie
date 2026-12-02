@@ -20,6 +20,15 @@ class GroupRead(BaseModel):
     created_at: datetime
 
 
+class MyGroupRead(BaseModel):
+    """A group as seen by one of its own members: same fields as `GroupRead`, plus their role."""
+
+    id: UUID
+    name: str
+    description: str
+    role: GroupRole
+
+
 class MemberAdd(BaseModel):
     email: EmailStr
     role: GroupRole = GroupRole.MEMBER

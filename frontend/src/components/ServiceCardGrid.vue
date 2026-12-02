@@ -17,6 +17,9 @@ const emit = defineEmits<{ select: [service: AdminService] }>();
               <button type="button" @click="emit('select', service)">{{ service.name }}</button>
             </h3>
             <p v-if="service.description" class="fr-card__desc">{{ service.description }}</p>
+            <p v-if="service.queue" class="fr-card__detail fr-icon-arrow-right-line">
+              Queue <code>{{ service.queue }}</code>
+            </p>
             <div class="fr-card__start">
               <ServiceStatusBadge :status="service.status" />
             </div>

@@ -13,10 +13,11 @@ end, since every member draws from the same counter.
 """
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from redis_fastapi import RateLimitBackendDep
-from sqlalchemy import select
+from sqlalchemy import literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import email_index
@@ -32,16 +33,25 @@ async def enforce_group_rate_limits(
     db: Annotated[AsyncSession, Depends(get_db)],
     limiter: RateLimitBackendDep,
 ) -> None:
-    stmt = (
-        select(
-            UserGroup.id.label("member_id"),
-            UserGroup.rate_limit.label("member_limit"),
+    if user.group_id:
+        # A group's service account has no membership: it only draws on the group's budget.
+        stmt = select(
+            literal(None).label("member_id"),
+            literal(None).label("member_limit"),
             Group.id.label("group_id"),
             Group.rate_limit.label("group_limit"),
+        ).where(Group.id == UUID(user.group_id))
+    else:
+        stmt = (
+            select(
+                UserGroup.id.label("member_id"),
+                UserGroup.rate_limit.label("member_limit"),
+                Group.id.label("group_id"),
+                Group.rate_limit.label("group_limit"),
+            )
+            .join(Group, Group.id == UserGroup.group_id)
+            .where(UserGroup.email_index == email_index(user.email))
         )
-        .join(Group, Group.id == UserGroup.group_id)
-        .where(UserGroup.email_index == email_index(user.email))
-    )
     for membership in (await db.execute(stmt)).all():
         checks = (
             (f"member:{membership.member_id}", membership.member_limit, "Member rate limit hit"),

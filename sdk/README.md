@@ -13,6 +13,7 @@ envoie un heartbeat toutes les 30 s. Le backend en déduit si le service est en 
    MABOULANGERIE_URL=https://maboulangerie.example.com
    MABOULANGERIE_API_KEY=mbk_...
    MABOULANGERIE_SERVICE=OCR       # ou service="OCR" dans le code
+   MABOULANGERIE_QUEUE=ocr         # ou queue="ocr" ; avec Celery, par défaut la queue par défaut du worker
    ```
 
 3. Avec Celery (`pip install "maboulangerie-sdk[celery]"`) :
@@ -25,9 +26,9 @@ envoie un heartbeat toutes les 30 s. Le backend en déduit si le service est en 
    attach_from_env(
        app,
        service="OCR",
+       queue="ocr",
        description="Extraction de texte à partir de documents scannés.",
        version="1.0.0",
-       info={"queues": ["ocr"]},
    )
    ```
 
@@ -39,7 +40,7 @@ Hors Celery :
 ```python
 from maboulangerie_sdk import ServiceAgent
 
-agent = ServiceAgent(service="OCR", version="1.0.0")  # URL et clé via l'environnement
+agent = ServiceAgent(service="OCR", queue="ocr", version="1.0.0")  # URL et clé via l'environnement
 agent.start()  # enregistre l'instance et lance le heartbeat (thread)
 print(agent.instance_id)
 ...
@@ -48,6 +49,10 @@ agent.stop()  # arrête le heartbeat et retire l'instance
 
 ## Comportement
 
+- **Un service possède sa queue.** Le worker déclare la queue qu'il consomme ; une queue n'appartient
+  qu'à un seul service (le backend répond 409 si un autre service la déclare), et un service garde
+  la queue qu'il a déclarée la première fois. Tous les workers d'un même service partagent donc la
+  même queue, et deux services ne se volent jamais leurs tâches.
 - **Le service se crée à l'enregistrement.** Si le backend ne le connaît pas, il le crée avec le nom
   (et la description) fournis ; personne n'a à le déclarer avant. Il ne réécrit jamais une
   description déjà renseignée.

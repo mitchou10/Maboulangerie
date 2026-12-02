@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.pagination import Page, PaginationDep, paginate
 from app.core.registry import alive_cutoff, forget_cutoff, generate_api_key, now
 from app.core.security.factory import RequestContext, get_current_user
+from app.core.service_queue import ensure_queue_is_free
 from app.core.service_stats import service_stats_statement, silent_of, status_of
 from app.db import get_db
 from app.models.group import Group
@@ -57,6 +58,7 @@ def _to_read(row) -> ServiceRead:
         id=service.id,
         name=service.name,
         description=service.description,
+        queue=service.queue,
         alive_instances=row.alive,
         silent_instances=silent_of(row),
         status=status_of(row),
@@ -82,14 +84,18 @@ async def _get_or_404(service_id: UUID, db: AsyncSession) -> Service:
 
 @router.post("", response_model=ServiceRead, status_code=status.HTTP_201_CREATED)
 async def create_service(payload: ServiceCreate, db: DbSession) -> ServiceRead:
-    service = Service(name=payload.name.strip(), description=payload.description)
+    queue = payload.queue.strip() if payload.queue else None
+    if queue:
+        await ensure_queue_is_free(db, queue)
+    service = Service(name=payload.name.strip(), description=payload.description, queue=queue)
     db.add(service)
     try:
         await db.commit()
     except IntegrityError as error:
         await db.rollback()
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="A service with this name already exists"
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A service with this name or queue already exists",
         ) from error
     return await _read_one(service.id, db)
 

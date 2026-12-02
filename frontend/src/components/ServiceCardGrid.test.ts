@@ -9,6 +9,7 @@ const service = (overrides: Partial<AdminService>): AdminService => ({
   id: "1",
   name: "OCR",
   description: "",
+  queue: "ocr",
   aliveInstances: 2,
   silentInstances: 1,
   status: "degraded",
@@ -30,6 +31,16 @@ describe("ServiceCardGrid", () => {
     expect(wrapper.find(".badge").text()).toBe("Dégradé");
     expect(wrapper.text()).toContain("2 instances vivantes");
     expect(wrapper.text()).toContain("1 muette");
+  });
+
+  it("shows the queue of the service, when a worker has declared one", () => {
+    const wrapper = mount(ServiceCardGrid, {
+      props: { services: [service({}), service({ id: "2", name: "Mail", queue: null })] },
+      global: { stubs },
+    });
+
+    expect(wrapper.text()).toContain("Queue ocr");
+    expect(wrapper.text().match(/Queue/g)).toHaveLength(1);
   });
 
   it("says nothing about silent instances when none is silent", () => {

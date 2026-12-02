@@ -22,6 +22,7 @@ from app.core.registry import (
     now,
 )
 from app.core.service_auth import CallingKey, key_allows
+from app.core.service_queue import ensure_queue_is_free
 from app.db import get_db
 from app.models.service import Service, ServiceInstance
 from app.schemas.services import HeartbeatRequest, RegisterRequest, RegisterResponse
@@ -39,9 +40,17 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
             await db.execute(select(Service).where(func.lower(Service.name) == name.lower()))
         ).scalar_one_or_none()
 
+    queue = payload.queue.strip()
     service = await find()
+    # A queue is owned by one service, and a service keeps the queue it first declared.
+    await ensure_queue_is_free(db, queue, service=service)
+    if service is not None and service.queue and service.queue.lower() != queue.lower():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"The service '{service.name}' already uses the queue '{service.queue}'",
+        )
     if service is None:
-        db.add(Service(name=name, description=payload.description))
+        db.add(Service(name=name, description=payload.description, queue=queue))
         try:
             await db.flush()
         except IntegrityError:
@@ -50,9 +59,11 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
             service = await find()
         else:
             service = await find()
-    elif not service.description and payload.description:
-        # Never overwrite a description an admin wrote: only fill an empty one.
-        service.description = payload.description
+    else:
+        service.queue = service.queue or queue
+        if not service.description and payload.description:
+            # Never overwrite a description an admin wrote: only fill an empty one.
+            service.description = payload.description
     assert service is not None
     return service
 

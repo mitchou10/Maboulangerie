@@ -59,6 +59,8 @@ def _to_read(row) -> ServiceRead:
         name=service.name,
         description=service.description,
         queue=service.queue,
+        input_schema=service.input_schema,
+        output_schema=service.output_schema,
         alive_instances=row.alive,
         silent_instances=silent_of(row),
         status=status_of(row),
@@ -87,7 +89,13 @@ async def create_service(payload: ServiceCreate, db: DbSession) -> ServiceRead:
     queue = payload.queue.strip() if payload.queue else None
     if queue:
         await ensure_queue_is_free(db, queue)
-    service = Service(name=payload.name.strip(), description=payload.description, queue=queue)
+    service = Service(
+        name=payload.name.strip(),
+        description=payload.description,
+        queue=queue,
+        input_schema=payload.input_schema,
+        output_schema=payload.output_schema,
+    )
     db.add(service)
     try:
         await db.commit()
@@ -118,8 +126,14 @@ async def get_service(service_id: UUID, db: DbSession) -> ServiceRead:
 @router.patch("/{service_id}", response_model=ServiceRead)
 async def update_service(service_id: UUID, payload: ServiceUpdate, db: DbSession) -> ServiceRead:
     service = await _get_or_404(service_id, db)
+    sent = payload.model_fields_set
     if payload.description is not None:
         service.description = payload.description
+    # An explicit null removes a schema; leaving the field out keeps it.
+    if "input_schema" in sent:
+        service.input_schema = payload.input_schema
+    if "output_schema" in sent:
+        service.output_schema = payload.output_schema
     await db.commit()
     return await _read_one(service_id, db)
 

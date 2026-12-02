@@ -4,6 +4,7 @@
 import { onMounted, ref, watch } from "vue";
 
 import PaginationBar from "@/components/PaginationBar.vue";
+import ServiceContract from "@/components/ServiceContract.vue";
 import ServicesManager from "@/components/ServicesManager.vue";
 import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
 import { useAuth } from "@/composables/useAuth";
@@ -38,6 +39,13 @@ onMounted(() => {
               <div class="fr-card__content">
                 <h3 class="fr-card__title">{{ service.name }}</h3>
                 <p v-if="service.description" class="fr-card__desc">{{ service.description }}</p>
+                <details v-if="service.inputSchema || service.outputSchema" class="fr-mb-1w">
+                  <summary>Contrat (JSON Schema)</summary>
+                  <ServiceContract
+                    :input-schema="service.inputSchema"
+                    :output-schema="service.outputSchema"
+                  />
+                </details>
                 <div class="fr-card__start">
                   <ServiceStatusBadge :status="service.status" />
                 </div>

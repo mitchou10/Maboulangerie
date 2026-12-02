@@ -1,10 +1,26 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from jsonschema.exceptions import SchemaError
+from jsonschema.validators import validator_for
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 ServiceStatus = Literal["healthy", "degraded", "down", "pending"]
+
+
+def _check_json_schema(schema: dict) -> dict:
+    """Refuses anything that isn't itself a valid JSON Schema (its own `$schema` picks the draft,
+    2020-12 by default)."""
+    try:
+        validator_for(schema).check_schema(schema)
+    except SchemaError as error:
+        raise ValueError(f"Not a valid JSON Schema: {error.message}") from error
+    return schema
+
+
+# The contract of a service: what it takes (input) and gives back (output).
+JsonSchema = Annotated[dict, AfterValidator(_check_json_schema)]
 
 
 class Service(BaseModel):
@@ -21,10 +37,17 @@ class ServiceCreate(BaseModel):
     description: str = ""
     # The queue its workers consume; one queue can only belong to one service.
     queue: str | None = Field(default=None, min_length=1, max_length=100)
+    input_schema: JsonSchema | None = None
+    output_schema: JsonSchema | None = None
 
 
 class ServiceUpdate(BaseModel):
+    """Only the fields sent change; a schema set to null is removed (that is how a service gets to
+    declare a new contract: workers can't replace one that differs)."""
+
     description: str | None = None
+    input_schema: JsonSchema | None = None
+    output_schema: JsonSchema | None = None
 
 
 class ServiceRead(BaseModel):
@@ -32,6 +55,8 @@ class ServiceRead(BaseModel):
     name: str
     description: str
     queue: str | None
+    input_schema: dict | None
+    output_schema: dict | None
     # Instances that registered and answer a heartbeat now / that registered but went silent.
     alive_instances: int
     silent_instances: int
@@ -88,6 +113,10 @@ class RegisterRequest(BaseModel):
     # The queue this worker consumes, which the service owns: another service can't use it, and
     # neither can this one change it once set.
     queue: str = Field(min_length=1, max_length=100)
+    # The contract of the service (JSON Schema). The first worker to declare it sets it; a worker
+    # declaring a different one is refused, so the contract can't change by accident.
+    input_schema: JsonSchema | None = None
+    output_schema: JsonSchema | None = None
     # Only to take an instance back after the backend forgot it: the backend gives the id.
     instance_id: str | None = Field(default=None, min_length=1, max_length=200)
     version: str = Field(default="", max_length=100)
@@ -115,6 +144,8 @@ class ServiceAccessRead(BaseModel):
 
 
 class MyServiceRead(ServiceAccessRead):
+    input_schema: dict | None
+    output_schema: dict | None
     # The caller's groups that give them access to it.
     groups: list[str]
 

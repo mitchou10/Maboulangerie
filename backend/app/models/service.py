@@ -46,6 +46,9 @@ class Service(UUIDMixin, TimestampMixin, Base):
     # The queue this service's workers consume. One queue belongs to one service: two services
     # can't share it (their workers would take each other's tasks). NULL until one is declared.
     queue: Mapped[str | None] = mapped_column(String, nullable=True)
+    # What the service takes and gives back, as JSON Schema documents (NULL = not declared yet).
+    input_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    output_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
 # Two services don't differ only by case, nor do two queues.

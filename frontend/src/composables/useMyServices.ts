@@ -12,6 +12,8 @@ export interface MyService {
   name: string;
   description: string;
   status: ServiceStatus;
+  inputSchema: Record<string, unknown> | null;
+  outputSchema: Record<string, unknown> | null;
   // Names of the caller's groups that give access to it.
   groups: string[];
 }
@@ -32,6 +34,8 @@ export function useMyServices() {
         name: s.name as string,
         description: s.description as string,
         status: s.status as ServiceStatus,
+        inputSchema: s.input_schema as Record<string, unknown> | null,
+        outputSchema: s.output_schema as Record<string, unknown> | null,
         groups: s.groups as string[],
       }));
       total.value = raw.total;

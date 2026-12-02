@@ -4,6 +4,7 @@
 // Le nombre d'instances n'est réglé nulle part : c'est celui des instances enregistrées.
 import { ref, watch } from "vue";
 
+import ServiceContract from "@/components/ServiceContract.vue";
 import ServiceGroupsPanel from "@/components/ServiceGroupsPanel.vue";
 import ServiceInstancesPanel from "@/components/ServiceInstancesPanel.vue";
 import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
@@ -56,6 +57,12 @@ function onInstancesRefreshed() {
         <code v-if="service.queue">{{ service.queue }}</code>
         <span v-else class="fr-text-mention--grey">pas encore déclarée par un worker</span>
       </p>
+
+      <ServiceContract
+        class="fr-mb-3w"
+        :input-schema="service.inputSchema"
+        :output-schema="service.outputSchema"
+      />
 
       <section class="fr-mb-3w">
         <h2 class="fr-h6">État</h2>

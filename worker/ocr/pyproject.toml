@@ -1,6 +1,6 @@
 [project]
 name = "worker-ocr"
-version = "0.2.0-rc"
+version = "0.2.0"
 description = "Maboulangerie OCR worker (Celery)"
 readme = "README.md"
 requires-python = ">=3.12"

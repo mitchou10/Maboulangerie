@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.2.0...backend-v0.3.0) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([56ebb4c](https://github.com/mitchou10/Maboulangerie/commit/56ebb4ce352cd52b06c625f5441d127065d886ea))
+* **backend:** add a services registry with worker keys and group access ([0453fcb](https://github.com/mitchou10/Maboulangerie/commit/0453fcbb357d9f6874301be8b8884ac9a524c898))
+* **backend:** add endpoint to list the caller's own groups ([8fbc42d](https://github.com/mitchou10/Maboulangerie/commit/8fbc42da272bd8c1bb4a6dc76cb96aa5cbe9d75f))
+* **backend:** add group and membership management routes ([c067882](https://github.com/mitchou10/Maboulangerie/commit/c06788284a136cedc47534b8cd88d017213597ca))
+* **backend:** add group rate limits and paginate group lists ([e3d06de](https://github.com/mitchou10/Maboulangerie/commit/e3d06de77f5022f29bb8d300f747b0252bb59ac0))
+* **backend:** add postgres data model for groups ([2928a87](https://github.com/mitchou10/Maboulangerie/commit/2928a87d960fa563a3effca7a517582fb964107a))
+* **backend:** add role to group membership ([d1a322e](https://github.com/mitchou10/Maboulangerie/commit/d1a322e2d64da335d420475a3ef93e95ba59edfa))
+* **backend:** tasks dashboard stats, and scope/task_name filters on the task list ([996dbfd](https://github.com/mitchou10/Maboulangerie/commit/996dbfd99483d39c78bb20e8d75ab657bebc93d2))
+* **backend:** wire postgres service into compose and CI ([30d57c5](https://github.com/mitchou10/Maboulangerie/commit/30d57c596e7f57916aae5df6f01db9ff89b66f01))
+* run tasks on services, with progress, logs and encrypted data ([b361794](https://github.com/mitchou10/Maboulangerie/commit/b361794843333b089b0d786ab8e6da4d9dde44ad))
+* services declare their input and output as JSON Schema ([3e24fc1](https://github.com/mitchou10/Maboulangerie/commit/3e24fc116dcaedd5ba705643d8212bef7c81e856))
+* workers declare the tasks of their service, each with its own contract ([b6ca7cf](https://github.com/mitchou10/Maboulangerie/commit/b6ca7cfd27ba64648aa75e184f3359e0e6f1a0a2))
+
+
+### Bug Fixes
+
+* no seeded service, a worker service in compose, clearer wrong-key error ([5dc95f4](https://github.com/mitchou10/Maboulangerie/commit/5dc95f4811ff5208bec0f75c1d453fe4579771b4))
+
 ## [0.3.0-rc.1](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.3.0-rc...backend-v0.3.0-rc.1) (2026-12-02)
 
 

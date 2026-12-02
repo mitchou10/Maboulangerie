@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/v0.2.0...v0.3.0) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([56ebb4c](https://github.com/mitchou10/Maboulangerie/commit/56ebb4ce352cd52b06c625f5441d127065d886ea))
+* **backend:** add a services registry with worker keys and group access ([0453fcb](https://github.com/mitchou10/Maboulangerie/commit/0453fcbb357d9f6874301be8b8884ac9a524c898))
+* **backend:** add endpoint to list the caller's own groups ([8fbc42d](https://github.com/mitchou10/Maboulangerie/commit/8fbc42da272bd8c1bb4a6dc76cb96aa5cbe9d75f))
+* **backend:** add group and membership management routes ([c067882](https://github.com/mitchou10/Maboulangerie/commit/c06788284a136cedc47534b8cd88d017213597ca))
+* **backend:** add group rate limits and paginate group lists ([e3d06de](https://github.com/mitchou10/Maboulangerie/commit/e3d06de77f5022f29bb8d300f747b0252bb59ac0))
+* **backend:** add postgres data model for groups ([2928a87](https://github.com/mitchou10/Maboulangerie/commit/2928a87d960fa563a3effca7a517582fb964107a))
+* **backend:** add role to group membership ([d1a322e](https://github.com/mitchou10/Maboulangerie/commit/d1a322e2d64da335d420475a3ef93e95ba59edfa))
+* **backend:** tasks dashboard stats, and scope/task_name filters on the task list ([996dbfd](https://github.com/mitchou10/Maboulangerie/commit/996dbfd99483d39c78bb20e8d75ab657bebc93d2))
+* **backend:** wire postgres service into compose and CI ([30d57c5](https://github.com/mitchou10/Maboulangerie/commit/30d57c596e7f57916aae5df6f01db9ff89b66f01))
+* **frontend:** add app shell with a sidebar and profile menu ([0c528c9](https://github.com/mitchou10/Maboulangerie/commit/0c528c9626712df08a7fb0f5158370067753d9ff))
+* **frontend:** add Groupes and Administration pages ([9815dbc](https://github.com/mitchou10/Maboulangerie/commit/9815dbc487f19ea2fd5f061e3eb84947f571678c))
+* **frontend:** add services and worker keys pages ([7ef6cf3](https://github.com/mitchou10/Maboulangerie/commit/7ef6cf3a1eef54cfab1728b76ffd0b55eab22d8a))
+* **frontend:** add vue-router and a groups composable ([9d50aa0](https://github.com/mitchou10/Maboulangerie/commit/9d50aa012f416e2da075255b6570357c32b79479))
+* **frontend:** available tasks of a service as paginated cards with a curl example ([3e4b380](https://github.com/mitchou10/Maboulangerie/commit/3e4b3804725e7865bae9de052c0a0e246d7c515e))
+* **frontend:** make administration sections routed tabs ([f06e5b6](https://github.com/mitchou10/Maboulangerie/commit/f06e5b6618b496135a1437e74a1a71d69fb73948))
+* **frontend:** paginated task runs and their logs in the service modal ([ccf13ba](https://github.com/mitchou10/Maboulangerie/commit/ccf13ba11f2105c1125e108973b4094e4be6b00a))
+* **frontend:** show groups as paginated cards with a members modal ([bbcca68](https://github.com/mitchou10/Maboulangerie/commit/bbcca68e37928c65721975c4950eb28ec7837e00))
+* **frontend:** show tasks as paginated cards with a detail window ([0e04548](https://github.com/mitchou10/Maboulangerie/commit/0e045484e27257bb44232e41f89a8df1d2d36aa5))
+* **frontend:** tasks dashboard with usage, durations and errors per task and service ([2fad82b](https://github.com/mitchou10/Maboulangerie/commit/2fad82be24dc7dee0cb80d0b20e5e789ac5c589e))
+* run tasks on services, with progress, logs and encrypted data ([b361794](https://github.com/mitchou10/Maboulangerie/commit/b361794843333b089b0d786ab8e6da4d9dde44ad))
+* **sdk:** add maboulangerie-sdk so workers register and send heartbeats ([beddcd6](https://github.com/mitchou10/Maboulangerie/commit/beddcd6dfead8c782c9e273216841d72eee5eae6))
+* services declare their input and output as JSON Schema ([3e24fc1](https://github.com/mitchou10/Maboulangerie/commit/3e24fc116dcaedd5ba705643d8212bef7c81e856))
+* **worker-ocr:** fail on an unreadable document to simulate errors ([1913532](https://github.com/mitchou10/Maboulangerie/commit/19135324de93639a49d7e0b8f5913e0a91aab2ed))
+* **worker:** register the OCR worker with the backend and build it with the SDK ([1ba86e1](https://github.com/mitchou10/Maboulangerie/commit/1ba86e110816e0b17db34efc437e460b91f3abd6))
+* workers declare the tasks of their service, each with its own contract ([b6ca7cf](https://github.com/mitchou10/Maboulangerie/commit/b6ca7cfd27ba64648aa75e184f3359e0e6f1a0a2))
+
+
+### Bug Fixes
+
+* **frontend:** pin the footer to the bottom of the viewport ([359beba](https://github.com/mitchou10/Maboulangerie/commit/359beba4e98698719af348b8bb50aa1bff860144))
+* no seeded service, a worker service in compose, clearer wrong-key error ([5dc95f4](https://github.com/mitchou10/Maboulangerie/commit/5dc95f4811ff5208bec0f75c1d453fe4579771b4))
+
+
+### Code Refactoring
+
+* **frontend:** extract CreateGroupForm into its own component ([1edb92e](https://github.com/mitchou10/Maboulangerie/commit/1edb92ebf9b3e65416d4bd622c60a33039c29040))
+
 ## [0.3.0-rc.1](https://github.com/mitchou10/Maboulangerie/compare/v0.3.0-rc...v0.3.0-rc.1) (2026-12-02)
 
 

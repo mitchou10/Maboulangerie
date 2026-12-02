@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/mitchou10/Maboulangerie/compare/worker-ocr-v0.1.0...worker-ocr-v0.2.0) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([56ebb4c](https://github.com/mitchou10/Maboulangerie/commit/56ebb4ce352cd52b06c625f5441d127065d886ea))
+* **backend:** add a services registry with worker keys and group access ([0453fcb](https://github.com/mitchou10/Maboulangerie/commit/0453fcbb357d9f6874301be8b8884ac9a524c898))
+* run tasks on services, with progress, logs and encrypted data ([b361794](https://github.com/mitchou10/Maboulangerie/commit/b361794843333b089b0d786ab8e6da4d9dde44ad))
+* **worker-ocr:** fail on an unreadable document to simulate errors ([1913532](https://github.com/mitchou10/Maboulangerie/commit/19135324de93639a49d7e0b8f5913e0a91aab2ed))
+* **worker:** register the OCR worker with the backend and build it with the SDK ([1ba86e1](https://github.com/mitchou10/Maboulangerie/commit/1ba86e110816e0b17db34efc437e460b91f3abd6))
+* workers declare the tasks of their service, each with its own contract ([b6ca7cf](https://github.com/mitchou10/Maboulangerie/commit/b6ca7cfd27ba64648aa75e184f3359e0e6f1a0a2))
+
 ## [0.2.0-rc](https://github.com/mitchou10/Maboulangerie/compare/worker-ocr-v0.1.0...worker-ocr-v0.2.0-rc) (2026-12-02)
 
 

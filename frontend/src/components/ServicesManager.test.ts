@@ -35,6 +35,7 @@ const stubs = {
     template: "<div class='stub-modal' :data-opened='opened'><slot /></div>",
   },
   ServiceInstancesPanel: { template: "<div class='stub-instances' />" },
+  ServiceTasksPanel: { template: "<div class='stub-tasks' />" },
   ServiceGroupsPanel: { template: "<div class='stub-groups' />" },
   WorkerKeysPanel: { template: "<div class='stub-keys' />" },
   RouterLink: { template: "<a><slot /></a>" },
@@ -71,8 +72,11 @@ describe("ServicesManager", () => {
 
     expect(wrapper.find(".stub-modal").attributes("data-opened")).toBe("true");
     expect(wrapper.find(".stub-instances").exists()).toBe(true);
-    expect(wrapper.find(".stub-groups").exists()).toBe(true);
     expect(wrapper.text()).toContain("2 instances vivantes");
+    // One section at a time: the groups are behind their tab.
+    expect(wrapper.find(".stub-groups").exists()).toBe(false);
+    await wrapper.findAll("[role=tab]").find((t) => t.text() === "Groupes")!.trigger("click");
+    expect(wrapper.find(".stub-groups").exists()).toBe(true);
     // The instance count is not something to set: there is no field for it.
     expect(wrapper.text()).not.toContain("voulue");
   });

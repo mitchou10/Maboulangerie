@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0-rc](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.1.0...backend-v0.2.0-rc) (2026-12-02)
+
+
+### Features
+
+* add a public GET /api/services endpoint ([aec7989](https://github.com/mitchou10/Maboulangerie/commit/aec79895e239661bd92e68e2b5ed4374b51d8aea))
+* add Keycloak BFF authentication to the backend ([804dac8](https://github.com/mitchou10/Maboulangerie/commit/804dac8932cf136943362436a8ab0ffc5a2eac7b))
+* expose the backend version on /health ([142e04a](https://github.com/mitchou10/Maboulangerie/commit/142e04a5e10e1fed49e65053faae0c80b8b627db))
+
+
+### Code Refactoring
+
+* move /health to its own router with a Pydantic schema ([157895f](https://github.com/mitchou10/Maboulangerie/commit/157895f6806ba44365708d0618ed6b10807b9029))
+
 ## 0.1.0 (2026-12-02)
 
 

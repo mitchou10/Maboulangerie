@@ -16,6 +16,10 @@ RUN pnpm build
 # below anyway: Trivy's Dockerfile config scan reads the Dockerfile text, not the base image's own
 # config, and flags a missing USER line.
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
+# The base image is rebuilt rarely: pull the Alpine security fixes published since (brotli,
+# openssl, zlib...). Needs root for apk; USER nginx below drops it again.
+USER root
+RUN apk upgrade --no-cache
 COPY --chown=nginx:nginx docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --chown=nginx:nginx --from=build /app/dist /usr/share/nginx/html
 USER nginx

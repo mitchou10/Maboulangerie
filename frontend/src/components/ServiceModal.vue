@@ -7,8 +7,11 @@ import { ref, watch } from "vue";
 import ServiceContract from "@/components/ServiceContract.vue";
 import ServiceGroupsPanel from "@/components/ServiceGroupsPanel.vue";
 import ServiceInstancesPanel from "@/components/ServiceInstancesPanel.vue";
+import ServiceTasksPanel from "@/components/ServiceTasksPanel.vue";
 import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
+import TaskDetail from "@/components/TaskDetail.vue";
 import { type AdminService, useAdminServices } from "@/composables/useAdminServices";
+import type { Task } from "@/composables/useTasks";
 
 const props = defineProps<{ service: AdminService | null }>();
 const emit = defineEmits<{ close: []; deleted: [] }>();
@@ -18,11 +21,24 @@ const { refreshService, deleteService } = useAdminServices();
 const error = ref("");
 const confirmingDelete = ref(false);
 
+// One section at a time. In "Tâches", a click on an execution opens its detail and logs in place of
+// the list, with a way back.
+type TabId = "general" | "tasks" | "groups";
+const tabs: { id: TabId; label: string }[] = [
+  { id: "general", label: "Général" },
+  { id: "tasks", label: "Tâches" },
+  { id: "groups", label: "Groupes" },
+];
+const tab = ref<TabId>("general");
+const openedTask = ref<Task | null>(null);
+
 watch(
   () => props.service?.id,
   () => {
     error.value = "";
     confirmingDelete.value = false;
+    tab.value = "general";
+    openedTask.value = null;
   },
 );
 
@@ -58,53 +74,132 @@ function onInstancesRefreshed() {
         <span v-else class="fr-text-mention--grey">pas encore déclarée par un worker</span>
       </p>
 
-      <ServiceContract class="fr-mb-3w" :tasks="service.tasks" />
+      <div class="service-modal__tabs" role="tablist" aria-label="Sections du service">
+        <button
+          v-for="item in tabs"
+          :id="`service-tab-${item.id}`"
+          :key="item.id"
+          type="button"
+          role="tab"
+          class="service-modal__tab"
+          :class="{ 'service-modal__tab--active': tab === item.id }"
+          :aria-selected="tab === item.id"
+          :aria-controls="`service-panel-${item.id}`"
+          @click="tab = item.id"
+        >
+          {{ item.label }}
+        </button>
+      </div>
 
-      <section class="fr-mb-3w">
-        <h2 class="fr-h6">État</h2>
-        <p class="fr-mb-1w">
-          <ServiceStatusBadge :status="service.status" />
-        </p>
-        <p class="fr-mb-0">
-          {{ service.aliveInstances }} instance{{ service.aliveInstances > 1 ? "s" : "" }}
-          vivante{{ service.aliveInstances > 1 ? "s" : "" }}<template v-if="service.silentInstances > 0">,
-            <strong>{{ service.silentInstances }} muette{{ service.silentInstances > 1 ? "s" : "" }}</strong>
-          </template>.
-        </p>
-        <p class="fr-hint-text">
-          Les instances s'enregistrent d'elles-mêmes : le nombre n'est pas fixé ici. Une instance
-          muette (sans battement depuis plus de 90 s) est oubliée au bout de 15 minutes.
-        </p>
-        <p v-if="error" class="fr-error-text">{{ error }}</p>
-      </section>
+      <div
+        :id="`service-panel-${tab}`"
+        role="tabpanel"
+        :aria-labelledby="`service-tab-${tab}`"
+        class="service-modal__panel"
+      >
+        <template v-if="tab === 'general'">
+          <section class="fr-mb-3w">
+            <h2 class="fr-h6">État</h2>
+            <p class="fr-mb-1w">
+              <ServiceStatusBadge :status="service.status" />
+            </p>
+            <p class="fr-mb-0">
+              {{ service.aliveInstances }} instance{{ service.aliveInstances > 1 ? "s" : "" }}
+              vivante{{ service.aliveInstances > 1 ? "s" : "" }}<template v-if="service.silentInstances > 0">,
+                <strong>{{ service.silentInstances }} muette{{ service.silentInstances > 1 ? "s" : "" }}</strong>
+              </template>.
+            </p>
+            <p class="fr-hint-text">
+              Les instances s'enregistrent d'elles-mêmes : le nombre n'est pas fixé ici. Une instance
+              muette (sans battement depuis plus de 90 s) est oubliée au bout de 15 minutes.
+            </p>
+            <p v-if="error" class="fr-error-text">{{ error }}</p>
+          </section>
 
-      <ServiceInstancesPanel
-        :key="`instances-${service.id}`"
-        :service-id="service.id"
-        @refreshed="onInstancesRefreshed"
-      />
-      <ServiceGroupsPanel :key="`groups-${service.id}`" :service-id="service.id" />
+          <ServiceInstancesPanel
+            :key="`instances-${service.id}`"
+            :service-id="service.id"
+            @refreshed="onInstancesRefreshed"
+          />
 
-      <section class="service-modal__danger">
-        <template v-if="!confirmingDelete">
-          <DsfrButton label="Supprimer ce service" tertiary size="sm" @click="confirmingDelete = true" />
+          <section class="service-modal__danger">
+            <template v-if="!confirmingDelete">
+              <DsfrButton label="Supprimer ce service" tertiary size="sm" @click="confirmingDelete = true" />
+            </template>
+            <template v-else>
+              <p class="fr-mb-1w">
+                Supprimer « {{ service.name }} » retire ses instances et ses liens avec les groupes ; un
+                worker qui s'enregistre à nouveau le recréera.
+              </p>
+              <div class="service-modal__danger-actions">
+                <DsfrButton label="Confirmer la suppression" size="sm" @click="onDelete" />
+                <DsfrButton label="Annuler" tertiary size="sm" @click="confirmingDelete = false" />
+              </div>
+            </template>
+          </section>
         </template>
-        <template v-else>
-          <p class="fr-mb-1w">
-            Supprimer « {{ service.name }} » retire ses instances et ses liens avec les groupes ; un
-            worker qui s'enregistre à nouveau le recréera.
-          </p>
-          <div class="service-modal__danger-actions">
-            <DsfrButton label="Confirmer la suppression" size="sm" @click="onDelete" />
-            <DsfrButton label="Annuler" tertiary size="sm" @click="confirmingDelete = false" />
-          </div>
+
+        <template v-else-if="tab === 'tasks'">
+          <template v-if="openedTask">
+            <DsfrButton
+              label="Retour aux tâches du service"
+              tertiary
+              size="sm"
+              class="fr-mb-2w"
+              @click="openedTask = null"
+            />
+            <h2 class="fr-h6"><code>{{ openedTask.taskName }}</code></h2>
+            <TaskDetail :task="openedTask" />
+          </template>
+          <template v-else>
+            <ServiceTasksPanel
+              :key="`tasks-${service.id}`"
+              :service-id="service.id"
+              :task-names="service.tasks.map((t) => t.name)"
+              @select="openedTask = $event"
+            />
+            <ServiceContract class="fr-mb-3w" :tasks="service.tasks" />
+          </template>
         </template>
-      </section>
+
+        <ServiceGroupsPanel v-else :key="`groups-${service.id}`" :service-id="service.id" />
+      </div>
     </template>
   </DsfrModal>
 </template>
 
 <style scoped>
+.service-modal__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border-default-grey);
+}
+
+.service-modal__tab {
+  padding: 0.5rem 1rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-default-grey);
+  font: inherit;
+  cursor: pointer;
+}
+
+.service-modal__tab:hover {
+  background: var(--background-alt-grey);
+}
+
+.service-modal__tab--active {
+  border-bottom-color: var(--border-active-blue-france);
+  color: var(--text-active-blue-france);
+  font-weight: 700;
+}
+
+.service-modal__panel {
+  padding-top: 1.5rem;
+}
+
 .service-modal__danger-actions {
   display: flex;
   gap: 0.5rem;

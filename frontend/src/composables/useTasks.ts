@@ -59,23 +59,44 @@ function mapTask(raw: Raw): Task {
   };
 }
 
+// Ce qu'on peut demander à la liste ; `scope: "all"` (admin) = les tâches de tout le monde.
+export interface TaskFilters {
+  status?: TaskStatus | "";
+  serviceId?: string;
+  taskName?: string;
+  scope?: "mine" | "all";
+}
+
 const tasks = ref<Task[]>([]);
 const total = ref(0);
 const loading = ref(false);
 
 export function useTasks() {
+  // Une page de tâches, sans toucher à la liste partagée (pour un panneau qui a la sienne).
+  const listTasks = async (
+    page = 0,
+    filters: TaskFilters = {},
+    pageSize = PAGE_SIZE,
+  ): Promise<Paginated<Task>> => {
+    const query = new URLSearchParams({
+      limit: String(pageSize),
+      offset: String(page * pageSize),
+    });
+    if (filters.status) query.set("status", filters.status);
+    if (filters.serviceId) query.set("service_id", filters.serviceId);
+    if (filters.taskName) query.set("task_name", filters.taskName);
+    if (filters.scope) query.set("scope", filters.scope);
+    const raw = await apiFetch<{ items: Raw[]; total: number }>(`/api/tasks?${query}`);
+    return { items: raw.items.map(mapTask), total: raw.total };
+  };
+
   // `silent` : relecture en arrière-plan (suivi), sans repasser par « Chargement… ».
   const fetchTasks = async (page = 0, status: TaskStatus | "" = "", silent = false) => {
     if (!silent) loading.value = true;
     try {
-      const query = new URLSearchParams({
-        limit: String(PAGE_SIZE),
-        offset: String(page * PAGE_SIZE),
-      });
-      if (status) query.set("status", status);
-      const raw = await apiFetch<{ items: Raw[]; total: number }>(`/api/tasks?${query}`);
-      tasks.value = raw.items.map(mapTask);
-      total.value = raw.total;
+      const result = await listTasks(page, { status });
+      tasks.value = result.items;
+      total.value = result.total;
     } finally {
       loading.value = false;
     }
@@ -111,6 +132,7 @@ export function useTasks() {
     total,
     loading: computed(() => loading.value),
     fetchTasks,
+    listTasks,
     fetchTask,
     fetchTaskLogs,
   };

@@ -10,12 +10,15 @@ dependencies = [
 
 [project.optional-dependencies]
 celery = ["celery>=5.4"]
+# Services of type "simple": a plain consumer of a broker queue (RabbitMQ).
+simple = ["kombu>=5.4"]
 
 [dependency-groups]
 dev = [
     "ruff>=0.8",
     "pytest>=8.3",
     "celery>=5.4",
+    "kombu>=5.4",
 ]
 
 [tool.ruff]

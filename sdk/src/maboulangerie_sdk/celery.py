@@ -10,14 +10,14 @@ Needs the ``celery`` extra (``pip install maboulangerie-sdk[celery]``).
 
 import logging
 import os
-import traceback
 from collections.abc import Callable
 
 from celery import Celery
 from celery.signals import worker_ready, worker_shutdown
 
 from maboulangerie_sdk.agent import API_KEY_ENV, QUEUE_ENV, URL_ENV, ServiceAgent
-from maboulangerie_sdk.tasks import TASK_NAME, TaskClient, TaskContext, TaskError
+from maboulangerie_sdk.handlers import definition, run_task
+from maboulangerie_sdk.tasks import TASK_NAME, TaskClient, TaskContext
 
 logger = logging.getLogger("maboulangerie_sdk")
 
@@ -77,27 +77,7 @@ def _register_runner(app: Celery) -> None:
     def run(task_id: str) -> None:
         # The client is made when a task runs, from the environment (tests give their own).
         tasks = getattr(app, "_maboulangerie_client", None) or TaskClient()
-        context = tasks.start(task_id)
-        handler = _handlers(app).get(context.name.lower())
-        if handler is None:
-            message = f"This worker has no handler for the task '{context.name}'"
-            logger.error("Task %s: %s", task_id, message)
-            context.error(message)
-            tasks.fail(task_id, message)
-            return
-        try:
-            output = handler(context)
-        except Exception as error:
-            logger.exception("Task %s failed", task_id)
-            context.error(traceback.format_exc())
-            tasks.fail(task_id, f"{type(error).__name__}: {error}")
-            return
-        try:
-            tasks.complete(task_id, output)
-        except TaskError as error:
-            # The backend refused the output (off contract): it already marked the task failed.
-            logger.error("Task %s: %s", task_id, error)
-            context.error(str(error))
+        run_task(task_id, tasks, _handlers(app))
 
 
 def task_handler(
@@ -136,13 +116,14 @@ def task_handler(
             app._maboulangerie_client = client  # type: ignore[attr-defined]
         handlers[task_name.lower()] = handler
         app._maboulangerie_definitions.append(  # type: ignore[attr-defined]
-            {
-                "name": task_name,
-                "description": description or (handler.__doc__ or "").strip().split("\n")[0],
-                "input_schema": input_schema,
-                "params_schema": params_schema,
-                "output_schema": output_schema,
-            }
+            definition(
+                task_name,
+                handler,
+                description=description,
+                input_schema=input_schema,
+                params_schema=params_schema,
+                output_schema=output_schema,
+            )
         )
         return handler
 

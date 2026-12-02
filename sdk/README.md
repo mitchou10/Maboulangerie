@@ -90,6 +90,41 @@ def ocr(task: TaskContext) -> dict:
 - Le worker doit consommer la queue qu'il déclare (`queue=`).
 - Hors Celery : `ServiceAgent(..., tasks=[{"name": "ocr", "input_schema": {...}}])`.
 
+## Services « simples » (sans Celery)
+
+Un service a un **type** : `celery` (par défaut) ou `simple`. Le principe est le même (le backend met
+l'**id** de la tâche dans la queue du service, le worker demande les données au backend, exécute le
+handler du nom de la tâche et rend compte) et le SDK aussi ; seul le transport change. Pour un
+service simple, le message est du JSON, `{"task_id": "..."}`, sur une queue RabbitMQ. Un autre
+broker pourra s'ajouter plus tard sans changer l'écriture d'un worker.
+
+```
+pip install "maboulangerie-sdk[simple]"
+MABOULANGERIE_BROKER_URL=amqp://guest:guest@rabbitmq:5672//
+```
+
+```python
+from maboulangerie_sdk.simple import SimpleWorker
+
+worker = SimpleWorker(service="Mail", queue="mail", version="1.0.0")  # le reste vient de l'environnement
+
+
+@worker.task("send", input_schema={"type": "object", "properties": {"to": {"type": "string"}}})
+def send(task):
+    task.info(f"Envoi à {task.input['to']}")
+    task.progress(1, 2)
+    return {"sent": True}
+
+
+worker.run()  # s'enregistre, consomme la queue, bloque jusqu'à `worker.stop()` ou SIGTERM
+```
+
+- Même contrat, mêmes `TaskContext`, `log` et `progress` qu'avec Celery.
+- Le message n'est acquitté qu'une fois la tâche terminée ; une tâche que le backend refuse
+  (inconnue, déjà prise) est abandonnée, et si le backend est injoignable le message retourne dans la
+  queue pour être retenté. Un worker traite une tâche à la fois (`prefetch_count=1`).
+- Un service garde le type avec lequel il s'est enregistré (409 sinon).
+
 ## Comportement
 
 - **Un service possède sa queue.** Le worker déclare la queue qu'il consomme ; une queue n'appartient

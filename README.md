@@ -8,6 +8,27 @@ Application de gestion de boulangerie, découpée en trois services indépendant
 
 Chaque service a son propre `Dockerfile`, ses propres dépendances et son propre cycle de vie (lint, tests, build, versionnage).
 
+## Authentification (BFF)
+
+Le backend est un **BFF (Backend For Frontend)** : le navigateur ne parle jamais directement à
+[Keycloak](https://www.keycloak.org/), uniquement au backend via un cookie de session HttpOnly
+(flow OAuth2 Authorization Code + PKCE). Voir [backend/README.md](backend/README.md) et
+[backend/app/routers/auth.py](backend/app/routers/auth.py).
+
+### Lancer la stack en local
+
+```bash
+cp .env.example .env
+docker compose up --build
+```
+
+- Frontend : http://localhost:8081
+- Backend : http://localhost:8000 (`/health`, `/api/auth/*`)
+- Keycloak : http://localhost:8080 (admin console : `admin`/`admin`), realm `maboulangerie`
+  importé automatiquement depuis [docker/keycloak/maboulangerie-realm.json](docker/keycloak/maboulangerie-realm.json),
+  avec deux comptes de dev : `admin`/`admin` (rôle `admin`) et `boulanger`/`boulanger` (rôle `employe`).
+- Redis : sessions, état d'auth en attente (PKCE), rate-limiting du login.
+
 ## CI/CD
 
 Le pipeline s'appuie sur les workflows réutilisables de [dnum-mi/fabnum-cicd](https://github.com/dnum-mi/fabnum-cicd) :

@@ -15,12 +15,23 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import decrypt, email_index, encrypt
+from app.core.pagination import Page, PaginationDep, paginate
+from app.core.rate_limit import enforce_group_rate_limits
 from app.core.security.factory import RequestContext, get_current_user
 from app.db import get_db
 from app.models.group import Group, GroupRole, UserGroup
-from app.schemas.groups import GroupCreate, GroupRead, MemberAdd, MemberRead, MyGroupRead
+from app.schemas.groups import (
+    GroupCreate,
+    GroupRead,
+    MemberAdd,
+    MemberRead,
+    MyGroupRead,
+    RateLimitUpdate,
+)
 
-router = APIRouter(prefix="/groups", tags=["Groups"])
+router = APIRouter(
+    prefix="/groups", tags=["Groups"], dependencies=[Depends(enforce_group_rate_limits)]
+)
 
 CurrentUser = Annotated[RequestContext, Depends(get_current_user)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -69,48 +80,81 @@ async def create_group(payload: GroupCreate, user: CurrentUser, db: DbSession) -
     return group
 
 
-@router.get("", response_model=list[GroupRead])
-async def list_groups(user: CurrentUser, db: DbSession) -> list[Group]:
+@router.get("", response_model=Page[GroupRead])
+async def list_groups(user: CurrentUser, db: DbSession, page: PaginationDep) -> Page[GroupRead]:
     if not user.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Only a platform admin can list groups"
         )
-    result = await db.execute(select(Group).order_by(Group.name))
-    return list(result.scalars().all())
+    groups, total = await paginate(
+        db, select(Group).order_by(Group.name, Group.id), page, scalars=True
+    )
+    return Page[GroupRead](items=groups, total=total, limit=page.limit, offset=page.offset)
 
 
-@router.get("/mine", response_model=list[MyGroupRead])
-async def list_my_groups(user: CurrentUser, db: DbSession) -> list[MyGroupRead]:
+@router.get("/mine", response_model=Page[MyGroupRead])
+async def list_my_groups(
+    user: CurrentUser, db: DbSession, page: PaginationDep
+) -> Page[MyGroupRead]:
     """Groups the caller belongs to, with their role in each - the sidebar's "Groupes" view."""
     stmt = (
-        select(Group.id, Group.name, Group.description, UserGroup.role)
+        select(
+            Group.id,
+            Group.name,
+            Group.description,
+            UserGroup.role,
+            UserGroup.rate_limit,
+            Group.rate_limit.label("group_rate_limit"),
+        )
         .join(UserGroup, UserGroup.group_id == Group.id)
         .where(UserGroup.email_index == email_index(user.email))
-        .order_by(Group.name)
+        .order_by(Group.name, Group.id)
     )
-    rows = (await db.execute(stmt)).all()
-    return [
-        MyGroupRead(id=row.id, name=row.name, description=row.description, role=row.role)
+    rows, total = await paginate(db, stmt, page)
+    items = [
+        MyGroupRead(
+            id=row.id,
+            name=row.name,
+            description=row.description,
+            role=row.role,
+            rate_limit=row.rate_limit,
+            group_rate_limit=row.group_rate_limit,
+        )
         for row in rows
     ]
+    return Page(items=items, total=total, limit=page.limit, offset=page.offset)
 
 
-@router.get("/{group_id}/members", response_model=list[MemberRead])
-async def list_members(group_id: UUID, user: CurrentUser, db: DbSession) -> list[MemberRead]:
+def _member_read(member: UserGroup, email: str) -> MemberRead:
+    return MemberRead(
+        id=member.id,
+        email=email,
+        role=member.role,
+        rate_limit=member.rate_limit,
+        created_at=member.created_at,
+    )
+
+
+@router.get("/{group_id}/members", response_model=Page[MemberRead])
+async def list_members(
+    group_id: UUID, user: CurrentUser, db: DbSession, page: PaginationDep
+) -> Page[MemberRead]:
     await _get_group_or_404(group_id, db)
     await _require_group_manager(group_id, user, db)
-    result = await db.execute(
-        select(UserGroup).where(UserGroup.group_id == group_id).order_by(UserGroup.created_at)
+    members, total = await paginate(
+        db,
+        select(UserGroup)
+        .where(UserGroup.group_id == group_id)
+        .order_by(UserGroup.created_at, UserGroup.id),
+        page,
+        scalars=True,
     )
-    return [
-        MemberRead(
-            id=member.id,
-            email=decrypt(member.email),
-            role=member.role,
-            created_at=member.created_at,
-        )
-        for member in result.scalars().all()
-    ]
+    return Page(
+        items=[_member_read(member, decrypt(member.email)) for member in members],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
 
 
 @router.post("/{group_id}/members", response_model=MemberRead, status_code=status.HTTP_201_CREATED)
@@ -135,9 +179,7 @@ async def add_member(
             detail="This email is already a member of the group",
         ) from error
     await db.refresh(member)
-    return MemberRead(
-        id=member.id, email=payload.email, role=member.role, created_at=member.created_at
-    )
+    return _member_read(member, payload.email)
 
 
 @router.delete("/{group_id}/members/{member_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -149,3 +191,37 @@ async def remove_member(group_id: UUID, member_id: UUID, user: CurrentUser, db: 
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
     await db.delete(member)
     await db.commit()
+
+
+@router.patch("/{group_id}/rate-limit", response_model=GroupRead)
+async def set_group_rate_limit(
+    group_id: UUID, payload: RateLimitUpdate, user: CurrentUser, db: DbSession
+) -> Group:
+    """Requests per minute shared by the whole group (`null` = unlimited). Platform admin only."""
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a platform admin can set a group's rate limit",
+        )
+    group = await _get_group_or_404(group_id, db)
+    group.rate_limit = payload.rate_limit
+    await db.commit()
+    await db.refresh(group)
+    return group
+
+
+@router.patch("/{group_id}/members/{member_id}/rate-limit", response_model=MemberRead)
+async def set_member_rate_limit(
+    group_id: UUID, member_id: UUID, payload: RateLimitUpdate, user: CurrentUser, db: DbSession
+) -> MemberRead:
+    """Requests per minute for one member (`null` = none of their own). The group's limit, shared
+    by all its members, still applies on top."""
+    await _get_group_or_404(group_id, db)
+    await _require_group_manager(group_id, user, db)
+    member = await db.get(UserGroup, member_id)
+    if member is None or member.group_id != group_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Member not found")
+    member.rate_limit = payload.rate_limit
+    await db.commit()
+    await db.refresh(member)
+    return _member_read(member, decrypt(member.email))

@@ -1,12 +1,13 @@
 <script setup lang="ts">
-// Modale d'un groupe : sa description et, si l'on peut le gérer (admin du groupe ou admin
-// plateforme), l'ajout/retrait de ses membres. La modale reste montée et seul `opened` change
+// Modale d'un groupe : sa description, les services que ses membres peuvent utiliser et, si l'on
+// peut le gérer (admin du groupe ou admin plateforme), l'ajout/retrait de ses membres. La modale reste montée et seul `opened` change
 // (DsfrModal n'appelle showModal() qu'au changement de cette prop) ; le panneau, lui, est remonté
 // à chaque ouverture (v-if), donc la liste est toujours rechargée.
 import { ref, watch } from "vue";
 
 import type { GroupCardItem } from "@/components/GroupCardGrid.vue";
 import GroupMembersPanel from "@/components/GroupMembersPanel.vue";
+import GroupServicesPanel from "@/components/GroupServicesPanel.vue";
 import RateLimitField from "@/components/RateLimitField.vue";
 import { useAuth } from "@/composables/useAuth";
 import { useGroups } from "@/composables/useGroups";
@@ -75,6 +76,8 @@ async function onSaveGroupLimit(value: number | null) {
         <strong>{{ group.memberRateLimit === null ? "aucune" : `${group.memberRateLimit} requêtes par minute` }}</strong>
         (la limite du groupe s'applique en plus).
       </p>
+      <GroupServicesPanel :key="`services-${group.id}`" :group-id="group.id" :can-edit="isAdmin" />
+
       <GroupMembersPanel v-if="canManage" :key="group.id" :group-id="group.id" />
       <p v-else class="fr-text-mention--grey">
         Seul un administrateur du groupe peut en gérer les membres.

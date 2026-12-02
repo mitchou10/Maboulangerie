@@ -20,6 +20,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/services",
+      name: "services",
+      component: () => import("@/pages/ServicesPage.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/administration",
       component: () => import("@/pages/AdministrationPage.vue"),
       meta: { requiresAuth: true, requiresAdmin: true },
@@ -29,6 +35,16 @@ export const router = createRouter({
           path: "groupes",
           name: "administration-groups",
           component: () => import("@/pages/administration/AdministrationGroupsTab.vue"),
+        },
+        {
+          path: "services",
+          name: "administration-services",
+          component: () => import("@/pages/administration/AdministrationServicesTab.vue"),
+        },
+        {
+          path: "cles",
+          name: "administration-keys",
+          component: () => import("@/pages/administration/AdministrationKeysTab.vue"),
         },
       ],
     },

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Administration globale : réservée à l'admin plateforme (voir le router guard). Chaque aspect
-// (Groupes, et d'autres à venir) est un onglet - une vraie route, pas un simple état local, pour
+// (Groupes, Services, Clés de worker, et d'autres à venir) est un onglet - une vraie route, pas un simple état local, pour
 // pouvoir s'y lier et revenir dessus après un rechargement.
 import { RouterLink, RouterView, useRoute } from "vue-router";
 
@@ -9,7 +9,11 @@ interface AdministrationTab {
   label: string;
 }
 
-const tabs: AdministrationTab[] = [{ to: { name: "administration-groups" }, label: "Groupes" }];
+const tabs: AdministrationTab[] = [
+  { to: { name: "administration-groups" }, label: "Groupes" },
+  { to: { name: "administration-services" }, label: "Services" },
+  { to: { name: "administration-keys" }, label: "Clés de worker" },
+];
 
 const route = useRoute();
 </script>

@@ -77,6 +77,7 @@ async def list_my_services(
             description=row.Service.description,
             status=status_of(row),
             input_schema=row.Service.input_schema,
+            params_schema=row.Service.params_schema,
             output_schema=row.Service.output_schema,
             groups=group_names[row.Service.id],
         )

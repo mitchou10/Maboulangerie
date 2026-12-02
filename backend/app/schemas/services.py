@@ -38,6 +38,7 @@ class ServiceCreate(BaseModel):
     # The queue its workers consume; one queue can only belong to one service.
     queue: str | None = Field(default=None, min_length=1, max_length=100)
     input_schema: JsonSchema | None = None
+    params_schema: JsonSchema | None = None
     output_schema: JsonSchema | None = None
 
 
@@ -47,6 +48,7 @@ class ServiceUpdate(BaseModel):
 
     description: str | None = None
     input_schema: JsonSchema | None = None
+    params_schema: JsonSchema | None = None
     output_schema: JsonSchema | None = None
 
 
@@ -56,6 +58,7 @@ class ServiceRead(BaseModel):
     description: str
     queue: str | None
     input_schema: dict | None
+    params_schema: dict | None
     output_schema: dict | None
     # Instances that registered and answer a heartbeat now / that registered but went silent.
     alive_instances: int
@@ -116,6 +119,7 @@ class RegisterRequest(BaseModel):
     # The contract of the service (JSON Schema). The first worker to declare it sets it; a worker
     # declaring a different one is refused, so the contract can't change by accident.
     input_schema: JsonSchema | None = None
+    params_schema: JsonSchema | None = None
     output_schema: JsonSchema | None = None
     # Only to take an instance back after the backend forgot it: the backend gives the id.
     instance_id: str | None = Field(default=None, min_length=1, max_length=200)
@@ -145,6 +149,7 @@ class ServiceAccessRead(BaseModel):
 
 class MyServiceRead(ServiceAccessRead):
     input_schema: dict | None
+    params_schema: dict | None
     output_schema: dict | None
     # The caller's groups that give them access to it.
     groups: list[str]

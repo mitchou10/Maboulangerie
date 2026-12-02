@@ -27,7 +27,8 @@ envoie un heartbeat toutes les 30 s. Le backend en déduit si le service est en 
        app,
        service="OCR",
        queue="ocr",
-       input_schema={"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+       input_schema={"type": "object", "properties": {"s3_key": {"type": "string"}}, "required": ["s3_key"]},
+       params_schema={"type": "object", "properties": {"threshold": {"type": "number"}}},
        output_schema={"type": "object", "properties": {"text": {"type": "string"}}},
        description="Extraction de texte à partir de documents scannés.",
        version="1.0.0",
@@ -48,6 +49,30 @@ print(agent.instance_id)
 ...
 agent.stop()  # arrête le heartbeat et retire l'instance
 ```
+
+## Exécuter des tâches
+
+Le backend met l'**id** d'une tâche dans la queue du service ; le worker en demande les données au
+backend, puis rend compte. Avec Celery :
+
+```python
+from maboulangerie_sdk import TaskContext
+from maboulangerie_sdk.celery import task_handler
+
+@task_handler(app)
+def ocr(task: TaskContext) -> dict:
+    task.info(f"Lecture de {task.input['s3_key']}")      # log
+    task.progress(1, 3, "page 1/3")                      # 33 %
+    return {"pages": [...]}                              # la sortie (validée contre output_schema)
+```
+
+- `task.input` et `task.params` : les données de la tâche (validées par le backend contre
+  `input_schema` / `params_schema`).
+- `task.log(message, level)` (ou `debug` / `info` / `warning` / `error`) et `task.progress(courant, total)`
+  (ou un pourcentage) : **au mieux**, un souci réseau ne fait jamais échouer le travail.
+- La valeur retournée est la sortie : si elle ne respecte pas `output_schema`, la tâche échoue.
+- Une exception fait échouer la tâche avec son message, et sa trace va dans les logs de la tâche.
+- Le worker doit consommer la queue qu'il déclare (`queue=`).
 
 ## Comportement
 

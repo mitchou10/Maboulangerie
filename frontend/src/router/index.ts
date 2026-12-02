@@ -21,9 +21,16 @@ export const router = createRouter({
     },
     {
       path: "/administration",
-      name: "administration",
       component: () => import("@/pages/AdministrationPage.vue"),
       meta: { requiresAuth: true, requiresAdmin: true },
+      redirect: { name: "administration-groups" },
+      children: [
+        {
+          path: "groupes",
+          name: "administration-groups",
+          component: () => import("@/pages/administration/AdministrationGroupsTab.vue"),
+        },
+      ],
     },
   ],
 });

@@ -9,9 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from redis_fastapi import FastAPIRedis
 
 from app.config import KeycloakSettings
+from app.routers.admin_services import keys_router as worker_keys_router
+from app.routers.admin_services import router as admin_services_router
 from app.routers.auth import router as auth_router
 from app.routers.groups import router as groups_router
 from app.routers.health import router as health_router
+from app.routers.registry import router as registry_router
 from app.routers.services import router as services_router
 
 app = FastAPI(title="Maboulangerie API")
@@ -33,5 +36,8 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/auth")
 app.include_router(groups_router, prefix="/api")
+app.include_router(admin_services_router, prefix="/api")
+app.include_router(worker_keys_router, prefix="/api")
 app.include_router(health_router)
+app.include_router(registry_router, prefix="/api")
 app.include_router(services_router, prefix="/api")

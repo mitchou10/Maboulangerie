@@ -7,6 +7,9 @@ requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
     "uvicorn[standard]>=0.55.0",
+    "python-keycloak>=7.1.1",
+    "redis>=8.2.0",
+    "pydantic-settings>=2.16.3",
 ]
 
 [dependency-groups]
@@ -14,6 +17,7 @@ dev = [
     "ruff>=0.8",
     "pytest>=9.2.0",
     "httpx>=0.29.0",
+    "fakeredis>=2.41.0",
 ]
 
 [tool.ruff]

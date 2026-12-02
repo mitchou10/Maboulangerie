@@ -1,17 +1,27 @@
 """Application groups and their members.
 
-Only a Keycloak admin manages groups and memberships - enforced at the API layer once it exists,
-not here.
+Only a Keycloak admin can create a group. Adding a member is open to the platform admin too, but
+also to any existing member of that group with role=admin (enforced in app.routers.groups, not
+here).
 """
 
+import enum
 import uuid
 
+from sqlalchemy import Enum as SAEnum
 from sqlalchemy import ForeignKey, Index, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
 from app.models.encrypted import EncryptedString
+
+
+class GroupRole(enum.StrEnum):
+    """A member's permissions within one specific group (not a platform-wide role)."""
+
+    ADMIN = "admin"
+    MEMBER = "member"
 
 
 class Group(UUIDMixin, TimestampMixin, Base):
@@ -45,3 +55,14 @@ class UserGroup(UUIDMixin, TimestampMixin, Base):
     # Fingerprint of `email` (`app.core.crypto.email_index`): finds a membership without
     # decrypting every row.
     email_index: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    role: Mapped[GroupRole] = mapped_column(
+        SAEnum(
+            GroupRole,
+            native_enum=False,
+            length=20,
+            values_callable=lambda roles: [r.value for r in roles],
+        ),
+        nullable=False,
+        default=GroupRole.MEMBER,
+        server_default=GroupRole.MEMBER.value,
+    )

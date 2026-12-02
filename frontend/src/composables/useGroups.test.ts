@@ -12,10 +12,15 @@ describe("useGroups", () => {
       "fetch",
       vi.fn().mockResolvedValue(
         new Response(
-          JSON.stringify([
-            { id: "1", name: "Boulangers", description: "", role: "admin" },
-            { id: "2", name: "Clients", description: "Nos clients", role: "member" },
-          ]),
+          JSON.stringify({
+            items: [
+              { id: "1", name: "Boulangers", description: "", role: "admin" },
+              { id: "2", name: "Clients", description: "Nos clients", role: "member" },
+            ],
+            total: 2,
+            limit: 20,
+            offset: 0,
+          }),
           { status: 200 },
         ),
       ),
@@ -30,27 +35,47 @@ describe("useGroups", () => {
     ]);
   });
 
-  it("inserts a newly created group in alphabetical order", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            id: "3",
-            name: "Analystes",
-            description: "",
-            created_at: "2026-01-01T00:00:00Z",
-          }),
-          { status: 201 },
-        ),
-      ),
-    );
+  it("asks the backend for the requested page and keeps the total", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ items: [], total: 45, limit: 20, offset: 40 }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
 
-    const { allGroups, createGroup } = useGroups();
-    allGroups.value = [{ id: "9", name: "Zythologues", description: "", createdAt: "" }];
+    const { allGroupsTotal, fetchAll } = useGroups();
+    await fetchAll(2);
 
-    await createGroup("Analystes", "");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/groups?limit=12&offset=24");
+    expect(allGroupsTotal.value).toBe(45);
+  });
 
-    expect(allGroups.value.map((group) => group.name)).toEqual(["Analystes", "Zythologues"]);
+  it("patches the group's limit and reflects it in both lists", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { allGroups, myGroups, setGroupRateLimit } = useGroups();
+    allGroups.value = [{ id: "g", name: "A", description: "", rateLimit: null, createdAt: "" }];
+    myGroups.value = [
+      {
+        id: "g",
+        name: "A",
+        description: "",
+        role: "member",
+        rateLimit: null,
+        groupRateLimit: null,
+      },
+    ];
+
+    await setGroupRateLimit("g", 60);
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/groups/g/rate-limit");
+    expect(init.method).toBe("PATCH");
+    expect(JSON.parse(init.body)).toEqual({ rate_limit: 60 });
+    expect(allGroups.value[0].rateLimit).toBe(60);
+    expect(myGroups.value[0].groupRateLimit).toBe(60);
   });
 });

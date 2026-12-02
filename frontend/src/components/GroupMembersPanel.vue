@@ -2,20 +2,27 @@
 // Liste + ajout/retrait des membres d'un groupe. Utilisé à la fois sur la page "Groupes" (pour un
 // groupe dont on est l'admin) et sur la page "Administration" (pour n'importe quel groupe, un
 // admin plateforme pouvant gérer les membres de tous les groupes côté backend).
-import { onMounted, ref } from "vue";
+import { onMounted, ref, watch } from "vue";
 
-import { type GroupRole, type Member, useGroups } from "@/composables/useGroups";
+import PaginationBar from "@/components/PaginationBar.vue";
+import RateLimitField from "@/components/RateLimitField.vue";
+import { type GroupRole, type Member, PAGE_SIZE, useGroups } from "@/composables/useGroups";
 import { ApiError } from "@/utils/api";
 
 const props = defineProps<{ groupId: string }>();
 
-const { fetchMembers, addMember, removeMember } = useGroups();
+const { fetchMembers, addMember, removeMember, setMemberRateLimit } = useGroups();
 
 const members = ref<Member[]>([]);
+const total = ref(0);
+const page = ref(0);
 const loading = ref(true);
 const email = ref("");
 const role = ref<GroupRole>("member");
 const error = ref("");
+const editingId = ref<string | null>(null);
+const limitError = ref("");
+const savingLimit = ref(false);
 const submitting = ref(false);
 
 const roleOptions = [
@@ -26,7 +33,9 @@ const roleOptions = [
 async function load() {
   loading.value = true;
   try {
-    members.value = await fetchMembers(props.groupId);
+    const result = await fetchMembers(props.groupId, page.value);
+    members.value = result.items;
+    total.value = result.total;
   } catch {
     error.value = "Impossible de charger les membres de ce groupe.";
   } finally {
@@ -39,10 +48,13 @@ async function onAddMember() {
   submitting.value = true;
   error.value = "";
   try {
-    const member = await addMember(props.groupId, email.value.trim(), role.value);
-    members.value = [...members.value, member];
+    await addMember(props.groupId, email.value.trim(), role.value);
     email.value = "";
     role.value = "member";
+    // New members come last: jump to the last page, where the new one is.
+    const lastPage = Math.max(0, Math.ceil((total.value + 1) / PAGE_SIZE) - 1);
+    if (page.value === lastPage) await load();
+    else page.value = lastPage;
   } catch (cause) {
     error.value = cause instanceof ApiError ? cause.message : "Impossible d'ajouter ce membre.";
   } finally {
@@ -50,16 +62,42 @@ async function onAddMember() {
   }
 }
 
+const describeLimit = (limit: number | null) =>
+  limit === null ? "Illimité" : `${limit} req/min`;
+
+async function onSaveLimit(memberId: string, value: number | null) {
+  savingLimit.value = true;
+  limitError.value = "";
+  try {
+    const updated = await setMemberRateLimit(props.groupId, memberId, value);
+    members.value = members.value.map((m) => (m.id === memberId ? updated : m));
+    editingId.value = null;
+  } catch (cause) {
+    limitError.value =
+      cause instanceof ApiError ? cause.message : "La limite n'a pas pu être enregistrée.";
+  } finally {
+    savingLimit.value = false;
+  }
+}
+
+function toggleEdit(memberId: string) {
+  limitError.value = "";
+  editingId.value = editingId.value === memberId ? null : memberId;
+}
+
 async function onRemoveMember(memberId: string) {
   error.value = "";
   try {
     await removeMember(props.groupId, memberId);
-    members.value = members.value.filter((member) => member.id !== memberId);
+    // Removing the only row of the last page leaves it empty: step back one page.
+    if (members.value.length === 1 && page.value > 0) page.value -= 1;
+    else await load();
   } catch {
     error.value = "Impossible de retirer ce membre.";
   }
 }
 
+watch(page, load);
 onMounted(load);
 </script>
 
@@ -70,24 +108,47 @@ onMounted(load);
     <p v-if="loading" class="fr-text-mention--grey">Chargement des membres…</p>
     <template v-else>
       <ul v-if="members.length > 0" class="group-members__list">
-        <li v-for="member in members" :key="member.id" class="group-members__item">
-          <span class="group-members__email">{{ member.email }}</span>
-          <DsfrBadge
-            :label="member.role === 'admin' ? 'Administrateur' : 'Membre'"
-            :type="member.role === 'admin' ? 'info' : 'standard'"
-            small
-          />
-          <button
-            type="button"
-            class="group-members__remove"
-            :aria-label="`Retirer ${member.email} du groupe`"
-            @click="onRemoveMember(member.id)"
-          >
-            <VIcon name="ri-delete-bin-line" aria-hidden="true" />
-          </button>
+        <li v-for="member in members" :key="member.id" class="group-members__entry">
+          <div class="group-members__item">
+            <span class="group-members__email">{{ member.email }}</span>
+            <DsfrBadge
+              :label="member.role === 'admin' ? 'Administrateur' : 'Membre'"
+              :type="member.role === 'admin' ? 'info' : 'standard'"
+              small
+            />
+            <DsfrBadge :label="describeLimit(member.rateLimit)" type="new" small no-icon />
+            <button
+              type="button"
+              class="group-members__icon-button"
+              :aria-label="`Modifier la limite de ${member.email}`"
+              :aria-expanded="editingId === member.id"
+              @click="toggleEdit(member.id)"
+            >
+              <VIcon name="ri-speed-line" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="group-members__icon-button group-members__remove"
+              :aria-label="`Retirer ${member.email} du groupe`"
+              @click="onRemoveMember(member.id)"
+            >
+              <VIcon name="ri-delete-bin-line" aria-hidden="true" />
+            </button>
+          </div>
+          <div v-if="editingId === member.id" class="group-members__limit">
+            <RateLimitField
+              label="Limite de ce membre"
+              hint="Requêtes par minute — vide : pas de limite personnelle. La limite du groupe s'applique en plus."
+              :value="member.rateLimit"
+              :error="limitError"
+              :saving="savingLimit"
+              @save="onSaveLimit(member.id, $event)"
+            />
+          </div>
         </li>
       </ul>
       <p v-else class="fr-text-mention--grey">Aucun membre pour l'instant.</p>
+      <PaginationBar v-model="page" :total="total" :page-size="PAGE_SIZE" />
     </template>
 
     <form class="group-members__form" @submit.prevent="onAddMember">
@@ -132,7 +193,7 @@ onMounted(load);
   white-space: nowrap;
 }
 
-.group-members__remove {
+.group-members__icon-button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -146,9 +207,17 @@ onMounted(load);
   cursor: pointer;
 }
 
+.group-members__icon-button:hover {
+  background: var(--background-alt-grey-hover);
+}
+
 .group-members__remove:hover {
   background: var(--background-alt-grey-hover);
   color: var(--text-default-error);
+}
+
+.group-members__limit {
+  padding: 0.75rem;
 }
 
 .group-members__form {

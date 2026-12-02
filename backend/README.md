@@ -3,6 +3,27 @@
 BFF (Backend For Frontend) FastAPI : le navigateur ne parle jamais directement à Keycloak, voir
 [app/routers/auth.py](app/routers/auth.py) et le [README principal](../README.md).
 
+## `GET /health`
+
+Renvoie un schéma Pydantic [`Health`](app/schemas/health.py) : version du backend (lue depuis les
+métadonnées du package, donc depuis `pyproject.toml`) et l'état de chaque dépendance (Redis,
+Keycloak), chacune vérifiée par une fonction injectée via `Depends` (voir
+[app/routers/health.py](app/routers/health.py)) :
+
+```json
+{
+  "status": "ok",
+  "version": "0.1.0",
+  "dependencies": [
+    { "name": "redis", "status": "healthy", "extras": {} },
+    { "name": "keycloak", "status": "healthy", "extras": {} }
+  ]
+}
+```
+
+`status` passe à `"degraded"` dès qu'une dépendance est `"unhealthy"` (le détail de l'erreur vit
+dans `extras`).
+
 ## Variables d'environnement
 
 ### Redis (`RedisSettings`)

@@ -13,3 +13,8 @@ paths = [
   '''(^|/)\.env\.example$''',
   '''frontend/src/utils/taskExample\.ts$''',
 ]
+
+[[allowlists]]
+description = "Helm chart test fixtures: fake Secret manifests used by `ct lint`/`helm template`, never real credentials."
+targetRules = ["kubernetes-secret-yaml"]
+paths = ['''maboulangerie/test-values\.yaml''']

@@ -12,6 +12,7 @@ import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
 import TaskDetail from "@/components/TaskDetail.vue";
 import { type AdminService, useAdminServices } from "@/composables/useAdminServices";
 import type { Task } from "@/composables/useTasks";
+import { SERVICE_TYPE_LABELS } from "@/utils/serviceType";
 
 const props = defineProps<{ service: AdminService | null }>();
 const emit = defineEmits<{ close: []; deleted: [] }>();
@@ -72,6 +73,7 @@ function onInstancesRefreshed() {
         Queue :
         <code v-if="service.queue">{{ service.queue }}</code>
         <span v-else class="fr-text-mention--grey">pas encore déclarée par un worker</span>
+        · Type : {{ SERVICE_TYPE_LABELS[service.type] }}
       </p>
 
       <div class="service-modal__tabs" role="tablist" aria-label="Sections du service">

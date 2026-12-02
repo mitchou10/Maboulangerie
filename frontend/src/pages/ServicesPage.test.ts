@@ -11,6 +11,7 @@ const myServices = ref([
     id: "1",
     name: "OCR",
     description: "Extraction de texte.",
+    type: "simple",
     status: "healthy",
     tasks: [],
     groups: ["Boulangers", "Clients"],
@@ -54,6 +55,7 @@ describe("ServicesPage", () => {
     expect(wrapper.text()).toContain("OCR");
     expect(wrapper.find(".status").text()).toBe("healthy");
     expect(wrapper.text()).toContain("Via Boulangers, Clients");
+    expect(wrapper.text()).toContain("Type : Simple (broker)");
   });
 
   it("explains that access comes from groups when there is none", async () => {

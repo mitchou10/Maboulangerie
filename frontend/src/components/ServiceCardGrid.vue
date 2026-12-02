@@ -2,6 +2,7 @@
 // Grille de cards de services : statut et instances vivantes (et muettes). Un clic émet `select`.
 import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
 import type { AdminService } from "@/composables/useAdminServices";
+import { SERVICE_TYPE_LABELS } from "@/utils/serviceType";
 
 defineProps<{ services: AdminService[] }>();
 const emit = defineEmits<{ select: [service: AdminService] }>();
@@ -18,7 +19,7 @@ const emit = defineEmits<{ select: [service: AdminService] }>();
             </h3>
             <p v-if="service.description" class="fr-card__desc">{{ service.description }}</p>
             <p v-if="service.queue" class="fr-card__detail fr-icon-arrow-right-line">
-              Queue <code>{{ service.queue }}</code>
+              Queue <code>{{ service.queue }}</code> · {{ SERVICE_TYPE_LABELS[service.type] }}
             </p>
             <div class="fr-card__start">
               <ServiceStatusBadge :status="service.status" />

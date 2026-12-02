@@ -15,6 +15,7 @@ const service: AdminService = {
   name: "OCR",
   description: "",
   queue: "celery",
+  type: "simple",
   tasks: [
     {
       name: "ocr",
@@ -80,6 +81,7 @@ describe("ServiceModal", () => {
     expect(wrapper.find(".stub-instances").exists()).toBe(true);
     expect(wrapper.find(".stub-runs").exists()).toBe(false);
     expect(wrapper.find(".stub-groups").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Type : Simple (broker)");
   });
 
   it("shows the runs of the service, then the declared tasks and their contract", async () => {

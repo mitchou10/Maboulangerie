@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.0-rc.1](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.3.0-rc...frontend-v0.3.0-rc.1) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([8ef7736](https://github.com/mitchou10/Maboulangerie/commit/8ef773644cb208cfbf9108d2425eae613926116e))
+* **frontend:** add services and worker keys pages ([4a74008](https://github.com/mitchou10/Maboulangerie/commit/4a740087642ec3e6811273339be57afed08bc82a))
+* **frontend:** available tasks of a service as paginated cards with a curl example ([33f1361](https://github.com/mitchou10/Maboulangerie/commit/33f1361e193677c1de652c1e90f5a7cb3d402d21))
+* **frontend:** paginated task runs and their logs in the service modal ([1d75752](https://github.com/mitchou10/Maboulangerie/commit/1d757522073de799b86fc31e70b6cbe4458ccf70))
+* **frontend:** show groups as paginated cards with a members modal ([d7eb3ca](https://github.com/mitchou10/Maboulangerie/commit/d7eb3ca10e2b67e960ccea18646420b801742b82))
+* **frontend:** show tasks as paginated cards with a detail window ([9a960a1](https://github.com/mitchou10/Maboulangerie/commit/9a960a13187927f1484c5b6e37c802c0eb9d7fb5))
+* **frontend:** tasks dashboard with usage, durations and errors per task and service ([e2191e9](https://github.com/mitchou10/Maboulangerie/commit/e2191e9df3b0c00829b2f0008e30d4c8a2f0ef42))
+* services declare their input and output as JSON Schema ([1ff332d](https://github.com/mitchou10/Maboulangerie/commit/1ff332dd86a1761d1692c0496d2d9e60fd7d4851))
+* workers declare the tasks of their service, each with its own contract ([c92e27a](https://github.com/mitchou10/Maboulangerie/commit/c92e27a62f3ab1bc8d8a35175511199596600ee0))
+
 ## [0.3.0-rc](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.2.0...frontend-v0.3.0-rc) (2026-12-02)
 
 

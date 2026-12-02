@@ -3,9 +3,32 @@ on:
   push:
     branches: [dev, main]
   workflow_dispatch:
+env:
+  BUILD_AMD64: true
+  BUILD_ARM64: false
+  LATEST_TAG: ${{ github.ref_name == 'main' }}
+  USE_QEMU: false
+  TAG_SHORT_SHA: false
+  AUTOMERGE_PRERELEASE: false
+  AUTOMERGE_RELEASE: false
+  PRERELEASE_BRANCH: dev
+  RELEASE_BRANCH: main
+  RELEASE_CONFIG_FILE: .github/releases/release-please-config-release.json
+  RELEASE_MANIFEST_FILE: .github/releases/.release-please-manifest.json
+  PRERELEASE_CONFIG_FILE: .github/releases/release-please-config-prerelease.json
+  PRERELEASE_MANIFEST_FILE: .github/releases/.release-please-manifest-prerelease.json
+  ENABLE_PRERELEASE: true
 jobs:
-  trivial:
+  expose-vars:
     runs-on: ubuntu-latest
     permissions: {}
+    outputs:
+      BUILD_AMD64: ${{ env.BUILD_AMD64 }}
+      IMAGE_BASE: ${{ steps.image-base.outputs.IMAGE_BASE }}
     steps:
-      - run: echo "hello"
+      - name: Exposing env vars
+        run: echo "Exposing env vars"
+      - name: Compute image base
+        id: image-base
+        shell: bash
+        run: echo "IMAGE_BASE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"

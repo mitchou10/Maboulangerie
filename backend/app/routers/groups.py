@@ -18,7 +18,7 @@ from app.core.crypto import decrypt, email_index, encrypt
 from app.core.security.factory import RequestContext, get_current_user
 from app.db import get_db
 from app.models.group import Group, GroupRole, UserGroup
-from app.schemas.groups import GroupCreate, GroupRead, MemberAdd, MemberRead
+from app.schemas.groups import GroupCreate, GroupRead, MemberAdd, MemberRead, MyGroupRead
 
 router = APIRouter(prefix="/groups", tags=["Groups"])
 
@@ -77,6 +77,22 @@ async def list_groups(user: CurrentUser, db: DbSession) -> list[Group]:
         )
     result = await db.execute(select(Group).order_by(Group.name))
     return list(result.scalars().all())
+
+
+@router.get("/mine", response_model=list[MyGroupRead])
+async def list_my_groups(user: CurrentUser, db: DbSession) -> list[MyGroupRead]:
+    """Groups the caller belongs to, with their role in each - the sidebar's "Groupes" view."""
+    stmt = (
+        select(Group.id, Group.name, Group.description, UserGroup.role)
+        .join(UserGroup, UserGroup.group_id == Group.id)
+        .where(UserGroup.email_index == email_index(user.email))
+        .order_by(Group.name)
+    )
+    rows = (await db.execute(stmt)).all()
+    return [
+        MyGroupRead(id=row.id, name=row.name, description=row.description, role=row.role)
+        for row in rows
+    ]
 
 
 @router.get("/{group_id}/members", response_model=list[MemberRead])

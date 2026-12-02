@@ -27,9 +27,6 @@ envoie un heartbeat toutes les 30 s. Le backend en déduit si le service est en 
        app,
        service="OCR",
        queue="ocr",
-       input_schema={"type": "object", "properties": {"s3_key": {"type": "string"}}, "required": ["s3_key"]},
-       params_schema={"type": "object", "properties": {"threshold": {"type": "number"}}},
-       output_schema={"type": "object", "properties": {"text": {"type": "string"}}},
        description="Extraction de texte à partir de documents scannés.",
        version="1.0.0",
    )
@@ -50,36 +47,46 @@ print(agent.instance_id)
 agent.stop()  # arrête le heartbeat et retire l'instance
 ```
 
-## Exécuter des tâches
+## Déclarer et exécuter des tâches
 
-Le backend met l'**id** d'une tâche dans la queue du service ; le worker en demande les données au
-backend, puis rend compte. Avec Celery :
+Un service exécute une ou plusieurs **tâches**, que le worker déclare (nom, description, contrat en
+JSON Schema) : c'est ce que l'appelant désigne (`POST /api/services/{id}/tasks/{nom}`). Le backend
+met l'**id** de la tâche dans la queue du service ; le worker en demande les données au backend,
+appelle le handler du bon nom, puis rend compte. Avec Celery :
 
 ```python
 from maboulangerie_sdk import TaskContext
 from maboulangerie_sdk.celery import task_handler
 
-@task_handler(app)
+@task_handler(
+    app,
+    "ocr",                                   # le nom de la tâche (par défaut : celui de la fonction)
+    description="Lit un document.",
+    input_schema={"type": "object", "properties": {"s3_key": {"type": "string"}}, "required": ["s3_key"]},
+    params_schema={"type": "object", "properties": {"threshold": {"type": "number"}}},
+    output_schema={"type": "object", "properties": {"pages": {"type": "array"}}},
+)
 def ocr(task: TaskContext) -> dict:
     task.info(f"Lecture de {task.input['s3_key']}")      # log
     task.progress(1, 3, "page 1/3")                      # 33 %
     return {"pages": [...]}                              # la sortie (validée contre output_schema)
 ```
 
-- `task.input` et `task.params` : les données de la tâche (validées par le backend contre
-  `input_schema` / `params_schema`).
+- Une fonction par tâche : un worker peut en exécuter plusieurs, chacune avec son contrat.
+- Les tâches sont envoyées au backend à l'enregistrement (aussi celles déclarées après
+  `attach_from_env`). Le premier worker qui déclare une tâche en fixe le contrat ; un contrat
+  différent est refusé (409), un admin peut le retirer pour en déclarer un nouveau.
+- `task.name`, `task.input` et `task.params` : la tâche demandée et ses données (validées par le
+  backend contre le contrat).
 - `task.log(message, level)` (ou `debug` / `info` / `warning` / `error`) et `task.progress(courant, total)`
   (ou un pourcentage) : **au mieux**, un souci réseau ne fait jamais échouer le travail.
 - La valeur retournée est la sortie : si elle ne respecte pas `output_schema`, la tâche échoue.
 - Une exception fait échouer la tâche avec son message, et sa trace va dans les logs de la tâche.
 - Le worker doit consommer la queue qu'il déclare (`queue=`).
+- Hors Celery : `ServiceAgent(..., tasks=[{"name": "ocr", "input_schema": {...}}])`.
 
 ## Comportement
 
-- **Un service déclare son contrat en JSON Schema** (`input_schema`, `output_schema`, facultatifs). Le
-  backend vérifie que ce sont de vrais JSON Schema (422 sinon). Le premier worker qui les déclare les
-  fixe ; un worker qui en déclare un différent est refusé (409), pour que le contrat ne change pas par
-  accident. Un admin peut le retirer (`PATCH` avec `null`) pour en déclarer un nouveau.
 - **Un service possède sa queue.** Le worker déclare la queue qu'il consomme ; une queue n'appartient
   qu'à un seul service (le backend répond 409 si un autre service la déclare), et un service garde
   la queue qu'il a déclarée la première fois. Tous les workers d'un même service partagent donc la

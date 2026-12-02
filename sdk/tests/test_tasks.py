@@ -5,7 +5,7 @@ import pytest
 from celery import Celery
 
 from maboulangerie_sdk import TaskClient, TaskContext, TaskError
-from maboulangerie_sdk.celery import task_handler
+from maboulangerie_sdk.celery import declared_tasks, task_handler
 
 
 class FakeBackend:
@@ -15,6 +15,7 @@ class FakeBackend:
         self.calls: list[tuple[str, dict]] = []
         self.refuse: dict[str, int] = {}
         self.unreachable = False
+        self.task_name = "ocr"
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if self.unreachable:
@@ -27,7 +28,13 @@ class FakeBackend:
             return httpx.Response(self.refuse[action], json={"detail": "refused"})
         if action == "start":
             return httpx.Response(
-                200, json={"id": "t1", "input": {"s3_key": "a"}, "params": {"threshold": 0.5}}
+                200,
+                json={
+                    "id": "t1",
+                    "name": self.task_name,
+                    "input": {"s3_key": "a"},
+                    "params": {"threshold": 0.5},
+                },
             )
         return httpx.Response(204)
 
@@ -50,7 +57,8 @@ def client(backend: FakeBackend) -> TaskClient:
 def test_start_gives_the_data_of_the_task(client: TaskClient, backend: FakeBackend) -> None:
     task = client.start("t1")
 
-    assert (task.id, task.input, task.params) == ("t1", {"s3_key": "a"}, {"threshold": 0.5})
+    assert (task.id, task.name) == ("t1", "ocr")
+    assert (task.input, task.params) == ({"s3_key": "a"}, {"threshold": 0.5})
     assert backend.calls == [("start", {})]
 
 
@@ -119,7 +127,7 @@ def test_the_handler_runs_the_job_and_completes_the_task(
 ) -> None:
     app = Celery("t", set_as_current=False)
 
-    @task_handler(app, client=client)
+    @task_handler(app, "ocr", client=client)
     def handler(task: TaskContext):
         task.info(f"key {task.input['s3_key']}")
         task.progress(1, 2)
@@ -136,7 +144,7 @@ def test_an_exception_fails_the_task_and_logs_the_traceback(
 ) -> None:
     app = Celery("t", set_as_current=False)
 
-    @task_handler(app, client=client)
+    @task_handler(app, "ocr", client=client)
     def handler(task: TaskContext):
         raise RuntimeError("boom")
 
@@ -154,7 +162,7 @@ def test_an_output_the_backend_refuses_is_logged_not_raised(
     app = Celery("t", set_as_current=False)
     backend.refuse = {"complete": 422}
 
-    @task_handler(app, client=client)
+    @task_handler(app, "ocr", client=client)
     def handler(task: TaskContext):
         return {"bad": True}
 
@@ -162,3 +170,76 @@ def test_an_output_the_backend_refuses_is_logged_not_raised(
 
     assert backend.actions() == ["start", "complete", "logs"]
     assert backend.calls[-1][1]["entries"][0]["level"] == "error"
+
+
+def test_a_worker_runs_several_tasks_and_each_gets_its_own_handler(
+    client: TaskClient, backend: FakeBackend
+) -> None:
+    app = Celery("t", set_as_current=False)
+
+    @task_handler(app, "ocr", client=client)
+    def ocr(task: TaskContext):
+        return "from ocr"
+
+    @task_handler(app, "classify")
+    def classify(task: TaskContext):
+        return "from classify"
+
+    backend.task_name = "CLASSIFY"  # matched ignoring case
+    _run(app)
+    backend.task_name = "ocr"
+    _run(app)
+
+    assert [body["output"] for action, body in backend.calls if action == "complete"] == [
+        "from classify",
+        "from ocr",
+    ]
+
+
+def test_a_task_without_a_handler_fails(client: TaskClient, backend: FakeBackend) -> None:
+    app = Celery("t", set_as_current=False)
+
+    @task_handler(app, "ocr", client=client)
+    def ocr(task: TaskContext):
+        return 1
+
+    backend.task_name = "unknown"
+    _run(app)
+
+    assert backend.actions() == ["start", "logs", "fail"]
+    assert "no handler for the task 'unknown'" in backend.calls[-1][1]["error"]
+
+
+def test_the_name_defaults_to_the_function_and_a_name_cannot_be_used_twice() -> None:
+    app = Celery("t", set_as_current=False)
+
+    @task_handler(app)
+    def read_invoice(task: TaskContext):
+        """Reads an invoice.
+
+        More detail."""
+
+    assert [(t["name"], t["description"]) for t in declared_tasks(app)] == [
+        ("read_invoice", "Reads an invoice.")
+    ]
+    with pytest.raises(ValueError, match="already registered"):
+        task_handler(app, "READ_INVOICE")(lambda task: None)
+
+
+def test_the_declared_tasks_carry_their_contract() -> None:
+    app = Celery("t", set_as_current=False)
+    schema = {"type": "object"}
+
+    @task_handler(app, "ocr", description="Reads", input_schema=schema, output_schema=schema)
+    def ocr(task: TaskContext):
+        return None
+
+    assert declared_tasks(app) == [
+        {
+            "name": "ocr",
+            "description": "Reads",
+            "input_schema": schema,
+            "params_schema": None,
+            "output_schema": schema,
+        }
+    ]

@@ -45,6 +45,8 @@ class Task(UUIDMixin, TimestampMixin, Base):
         nullable=False,
         index=True,
     )
+    # Which of the service's tasks this is (its name, as declared by the workers).
+    task_name: Mapped[str] = mapped_column(String, nullable=False)
     # Who asked: a person (their email fingerprint) or, for a group's service account, the group.
     owner_email_index: Mapped[str | None] = mapped_column(String, nullable=True)
     group_id: Mapped[uuid.UUID | None] = mapped_column(

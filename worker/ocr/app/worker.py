@@ -29,16 +29,20 @@ attach_from_env(
     description="Extraction de texte à partir de documents scannés ou de photos "
     "(factures, bons de livraison).",
     version=os.environ.get("WORKER_VERSION", ""),
-    # The contract of the service: what a task takes and gives back (JSON Schema).
+)
+
+
+# The tasks of the OCR service are declared with their contract (JSON Schema) where they are
+# defined: the worker sends them to the backend when it registers.
+@task_handler(
+    app,
+    "ocr",
+    description="Reads a document and returns the boxes of each page.",
     input_schema=INPUT_SCHEMA,
     params_schema=PARAMS_SCHEMA,
     output_schema=OUTPUT_SCHEMA,
 )
-
-
-@task_handler(app)
 def ocr(task: TaskContext) -> dict:
-    """One OCR task: reads the document `input["s3_key"]` and returns the boxes of each page."""
     s3_key = task.input["s3_key"]
     threshold = task.params.get("threshold", 0.5)
     task.info(f"Reading {s3_key} (threshold {threshold})")

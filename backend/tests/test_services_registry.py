@@ -508,89 +508,121 @@ async def test_an_admin_can_create_a_service_with_a_queue_but_not_a_taken_one(
     assert taken.status_code == 409
 
 
-# --- JSON Schema contract ---------------------------------------------------------------------
+# --- the tasks a worker declares -----------------------------------------------------------------
 
 INPUT = {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}
 OUTPUT = {"type": "object", "properties": {"text": {"type": "string"}}}
 
 
-async def test_a_worker_declares_the_input_and_output_of_its_service(
-    client: httpx.AsyncClient,
-) -> None:
+def _task(name: str = "read", **schemas: object) -> dict:
+    return {"name": name, "description": "Reads a document", **schemas}
+
+
+def _tasks(service: dict) -> dict[str, dict]:
+    return {task["name"]: task for task in service["tasks"]}
+
+
+async def test_a_worker_declares_its_tasks_with_their_contracts(client: httpx.AsyncClient) -> None:
     key = await _key(client)
     name = _name()
-    response = await _register(client, key, name, input_schema=INPUT, output_schema=OUTPUT)
-    assert response.status_code == 200
+    tasks = [
+        _task("read", input_schema=INPUT, output_schema=OUTPUT),
+        _task("classify", description="Sorts documents"),
+    ]
+    assert (await _register(client, key, name, tasks=tasks)).status_code == 200
 
-    service = await _find(client, name)
-    assert (service["input_schema"], service["output_schema"]) == (INPUT, OUTPUT)
-
-
-async def test_a_schema_that_is_not_json_schema_is_refused(client: httpx.AsyncClient) -> None:
-    key = await _key(client)
-    name = _name()
-    response = await _register(client, key, name, input_schema={"type": "not-a-type"})
-    assert response.status_code == 422
-    assert "JSON Schema" in response.text
-    sign_in_as(ADMIN, is_admin=True)
-    assert (
-        await client.post(
-            "/api/admin/services", json={"name": _name(), "output_schema": {"type": 3}}
-        )
-    ).status_code == 422
+    declared = _tasks(await _find(client, name))
+    assert sorted(declared) == ["classify", "read"]
+    assert declared["read"]["input_schema"] == INPUT
+    assert declared["read"]["output_schema"] == OUTPUT
+    assert declared["read"]["params_schema"] is None
+    assert declared["classify"]["description"] == "Sorts documents"
 
 
-async def test_the_contract_is_optional(client: httpx.AsyncClient) -> None:
+async def test_declaring_tasks_is_optional(client: httpx.AsyncClient) -> None:
     key = await _key(client)
     name = _name()
     await _register(client, key, name)
-    service = await _find(client, name)
-    assert (service["input_schema"], service["output_schema"]) == (None, None)
+    assert (await _find(client, name))["tasks"] == []
 
 
-async def test_a_worker_cannot_replace_a_declared_contract(client: httpx.AsyncClient) -> None:
+async def test_invalid_task_declarations_are_refused(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    bad = [
+        [_task(input_schema={"type": "not-a-type"})],
+        [_task("has space")],
+        [_task("read"), _task("READ")],  # the same name twice
+    ]
+    for tasks in bad:
+        response = await _register(client, key, _name(), tasks=tasks)
+        assert response.status_code == 422, tasks
+
+
+async def test_workers_of_a_service_can_declare_the_same_tasks(client: httpx.AsyncClient) -> None:
     key = await _key(client)
     name, queue = _name(), f"q-{uuid.uuid4()}"
-    await _register(client, key, name, queue=queue, input_schema=INPUT)
+    tasks = [_task(input_schema=INPUT)]
+    first = await _register(client, key, name, queue=queue, tasks=tasks)
+    second = await _register(client, key, name, queue=queue, tasks=tasks)
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert len((await _find(client, name))["tasks"]) == 1
 
-    same = await _register(client, key, name, queue=queue, input_schema=INPUT)
-    other = await _register(client, key, name, queue=queue, input_schema={"type": "string"})
-    assert (same.status_code, other.status_code) == (200, 409)
-    assert (await _find(client, name))["input_schema"] == INPUT
+
+async def test_a_worker_cannot_replace_the_contract_of_a_task(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    await _register(client, key, name, queue=queue, tasks=[_task(input_schema=INPUT)])
+
+    other = await _register(
+        client, key, name, queue=queue, tasks=[_task(input_schema={"type": "string"})]
+    )
+    assert other.status_code == 409
+    assert "read" in other.json()["detail"]
+    assert _tasks(await _find(client, name))["read"]["input_schema"] == INPUT
 
 
-async def test_a_worker_can_complete_a_contract_that_was_partly_declared(
+async def test_a_worker_can_complete_a_task_and_add_new_ones(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    await _register(client, key, name, queue=queue, tasks=[_task(input_schema=INPUT)])
+    await _register(
+        client,
+        key,
+        name,
+        queue=queue,
+        tasks=[_task(output_schema=OUTPUT), _task("other")],
+    )
+    declared = _tasks(await _find(client, name))
+    assert sorted(declared) == ["other", "read"]
+    assert (declared["read"]["input_schema"], declared["read"]["output_schema"]) == (INPUT, OUTPUT)
+
+
+async def test_an_admin_changes_removes_and_deletes_a_task_definition(
     client: httpx.AsyncClient,
 ) -> None:
     key = await _key(client)
     name, queue = _name(), f"q-{uuid.uuid4()}"
-    await _register(client, key, name, queue=queue, input_schema=INPUT)
-    await _register(client, key, name, queue=queue, output_schema=OUTPUT)
+    await _register(client, key, name, queue=queue, tasks=[_task(input_schema=INPUT)])
     service = await _find(client, name)
-    assert (service["input_schema"], service["output_schema"]) == (INPUT, OUTPUT)
-
-
-async def test_an_admin_sets_and_removes_a_schema_so_a_new_contract_can_be_declared(
-    client: httpx.AsyncClient,
-) -> None:
-    key = await _key(client)
-    name, queue = _name(), f"q-{uuid.uuid4()}"
-    await _register(client, key, name, queue=queue, input_schema=INPUT)
-    service = await _find(client, name)
+    url = f"/api/admin/services/{service['id']}/tasks/READ"  # the name is matched ignoring case
 
     sign_in_as(ADMIN, is_admin=True)
-    # Leaving a field out keeps it; an explicit null removes it.
-    kept = await client.patch(f"/api/admin/services/{service['id']}", json={"description": "d"})
-    assert kept.json()["input_schema"] == INPUT
-    removed = await client.patch(
-        f"/api/admin/services/{service['id']}", json={"input_schema": None}
-    )
+    kept = await client.patch(url, json={"description": "New"})
+    assert (kept.json()["description"], kept.json()["input_schema"]) == ("New", INPUT)
+    removed = await client.patch(url, json={"input_schema": None})
     assert removed.json()["input_schema"] is None
-    invalid = await client.patch(
-        f"/api/admin/services/{service['id']}", json={"output_schema": {"type": 3}}
-    )
-    assert invalid.status_code == 422
+    assert (await client.patch(url, json={"output_schema": {"type": 3}})).status_code == 422
 
+    # With the schema removed, a worker can declare a new contract.
     new = {"type": "string"}
-    assert (await _register(client, key, name, queue=queue, input_schema=new)).status_code == 200
-    assert (await _find(client, name))["input_schema"] == new
+    again = await _register(client, key, name, queue=queue, tasks=[_task(input_schema=new)])
+    assert again.status_code == 200
+    sign_in_as(ADMIN, is_admin=True)
+    assert _tasks(await _find(client, name))["read"]["input_schema"] == new
+
+    assert (await client.delete(url)).status_code == 204
+    assert (await client.delete(url)).status_code == 404
+    assert (
+        await client.patch(f"/api/admin/services/{uuid.uuid4()}/tasks/x", json={})
+    ).status_code == 404
+    assert (await _find(client, name))["tasks"] == []

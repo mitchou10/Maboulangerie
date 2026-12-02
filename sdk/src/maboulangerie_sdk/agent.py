@@ -7,6 +7,7 @@ retried at the next beat. A worker keeps doing its job whether or not the regist
 import logging
 import os
 import threading
+from collections.abc import Callable
 
 import httpx
 
@@ -38,9 +39,7 @@ class ServiceAgent:
         service: str | None = None,
         queue: str | None = None,
         description: str = "",
-        input_schema: dict | None = None,
-        params_schema: dict | None = None,
-        output_schema: dict | None = None,
+        tasks: list[dict] | Callable[[], list[dict]] | None = None,
         url: str | None = None,
         api_key: str | None = None,
         version: str = "",
@@ -59,9 +58,10 @@ class ServiceAgent:
         self.service = service
         self.queue = queue
         self.description = description
-        self.input_schema = input_schema
-        self.params_schema = params_schema
-        self.output_schema = output_schema
+        # The tasks this worker runs: [{"name", "description", "input_schema", "params_schema",
+        # "output_schema"}]. A function is called at each registration, so tasks declared after
+        # the agent was made (decorators) are included.
+        self.tasks = tasks
         self.version = version
         self.info = info or {}
         # Given by the backend when this instance registers; None until then.
@@ -123,6 +123,10 @@ class ServiceAgent:
         while not self._stop.wait(self.interval):
             self.tick()
 
+    def _declared_tasks(self) -> list[dict]:
+        tasks = self.tasks() if callable(self.tasks) else self.tasks
+        return list(tasks or [])
+
     def _register(self) -> None:
         response = self._call(
             "POST",
@@ -131,11 +135,9 @@ class ServiceAgent:
                 "service": self.service,
                 "queue": self.queue,
                 "description": self.description,
-                # The service's contract, as JSON Schema; the backend validates it and refuses a
-                # worker whose contract differs from the one already declared.
-                "input_schema": self.input_schema,
-                "params_schema": self.params_schema,
-                "output_schema": self.output_schema,
+                # The tasks of the service, each with its JSON Schema contract; the backend
+                # validates them and refuses a worker whose contract differs from the declared one.
+                "tasks": self._declared_tasks(),
                 # Only set once the backend gave one: lets it take the same instance back.
                 "instance_id": self.instance_id,
                 "version": self.version,

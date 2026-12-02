@@ -12,6 +12,7 @@ const myServices = ref([
     name: "OCR",
     description: "Extraction de texte.",
     status: "healthy",
+    tasks: [],
     groups: ["Boulangers", "Clients"],
   },
 ]);

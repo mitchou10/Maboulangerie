@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.registry import now
 from app.core.service_auth import CallingKey, key_allows
+from app.core.service_tasks import find_definition
 from app.db import get_db
 from app.models.service import Service
 from app.models.task import FINISHED, Task, TaskLog, TaskStatus
@@ -59,7 +60,9 @@ async def start(task_id: UUID, key: CallingKey, db: DbSession) -> TaskStart:
         task.status = TaskStatus.RUNNING.value
         task.started_at = now()
         await db.commit()
-    return TaskStart(id=task.id, input=task.input or {}, params=task.params or {})
+    return TaskStart(
+        id=task.id, name=task.task_name, input=task.input or {}, params=task.params or {}
+    )
 
 
 @router.post("/{task_id}/progress", status_code=status.HTTP_204_NO_CONTENT)
@@ -96,8 +99,9 @@ async def complete(
     (and the worker is told, 422) rather than hand its caller something off-contract."""
     task, service = await _own_task(task_id, key, db)
     _require_open(task)
+    definition = await find_definition(db, service.id, task.task_name)
     try:
-        validate_against(service.output_schema, payload.output, "output")
+        validate_against(definition.output_schema if definition else None, payload.output, "output")
     except HTTPException as error:
         task.status = TaskStatus.FAILED.value
         task.error = str(error.detail)

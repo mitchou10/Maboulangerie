@@ -6,6 +6,16 @@ const rawService = (overrides: Record<string, unknown> = {}) => ({
   id: "s1",
   name: "OCR",
   description: "texte",
+  queue: "ocr",
+  tasks: [
+    {
+      name: "read",
+      description: "Lit",
+      input_schema: { type: "object" },
+      params_schema: null,
+      output_schema: null,
+    },
+  ],
   alive_instances: 1,
   silent_instances: 2,
   status: "degraded",
@@ -23,6 +33,23 @@ function stubFetch(body: unknown, status = 200) {
 
 describe("useAdminServices", () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it("maps the tasks a service declares, with their schemas", async () => {
+    stubFetch({ items: [rawService()], total: 1, limit: 12, offset: 0 });
+
+    const { services, fetchServices } = useAdminServices();
+    await fetchServices(0);
+
+    expect(services.value[0].tasks).toEqual([
+      {
+        name: "read",
+        description: "Lit",
+        inputSchema: { type: "object" },
+        paramsSchema: null,
+        outputSchema: null,
+      },
+    ]);
+  });
 
   it("maps services and keeps the total of the page request", async () => {
     const fetchMock = stubFetch({ items: [rawService()], total: 13, limit: 12, offset: 12 });

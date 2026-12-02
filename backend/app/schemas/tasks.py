@@ -20,6 +20,8 @@ class TaskSummary(BaseModel):
     id: UUID
     service_id: UUID
     service_name: str
+    # Which of the service's tasks it is.
+    task_name: str
     status: TaskStatus
     progress: int
     progress_message: str | None
@@ -49,6 +51,8 @@ class TaskStart(BaseModel):
     """What the worker needs to do the job: only given to a worker of the task's service."""
 
     id: UUID
+    # Which task to run: the worker picks the handler of that name.
+    name: str
     input: dict
     params: dict
 

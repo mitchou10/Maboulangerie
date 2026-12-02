@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0-rc](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.2.0...backend-v0.3.0-rc) (2026-12-02)
+
+
+### Features
+
+* **backend:** add endpoint to list the caller's own groups ([97a7cc5](https://github.com/mitchou10/Maboulangerie/commit/97a7cc5cd5f5c802b347b3d9be1dc4155a218d4b))
+* **backend:** add group and membership management routes ([7319b67](https://github.com/mitchou10/Maboulangerie/commit/7319b67f3a5b8b7537470c68bed22c3ca80f13e4))
+* **backend:** add postgres data model for groups ([6be9a97](https://github.com/mitchou10/Maboulangerie/commit/6be9a977596e198cb5135c379e760e5317d65a68))
+* **backend:** add role to group membership ([5a6be0d](https://github.com/mitchou10/Maboulangerie/commit/5a6be0d1b1ea01ce575320401232dbdbdb89920c))
+* **backend:** wire postgres service into compose and CI ([b9b8abb](https://github.com/mitchou10/Maboulangerie/commit/b9b8abb1bc3ce9c83fd554c959de4b7b1392d3e1))
+
 ## [0.2.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.1.0...backend-v0.2.0) (2026-12-02)
 
 

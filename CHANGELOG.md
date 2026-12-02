@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/mitchou10/Maboulangerie/compare/v0.4.0...v0.4.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ci:** drop the component of the root release package ([7115cab](https://github.com/mitchou10/Maboulangerie/commit/7115cabbf3a39abd494160f15020a7b7258ab559))
+
 ## [0.4.0](https://github.com/mitchou10/Maboulangerie/compare/v0.3.0...v0.4.0) (2026-12-02)
 
 

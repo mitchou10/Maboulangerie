@@ -1,0 +1,32 @@
+# Profil « léger » pour un petit namespace OpenShift : un seul réplica partout et des ressources au plus juste.
+# À ajouter APRÈS common-values.yaml (et openshift-values.yaml si les UID sont attribués par la plateforme) :
+#   helm template maboulangerie ./maboulangerie -f maboulangerie/values/common-values.yaml \
+#     -f maboulangerie/values/openshift-values.yaml -f maboulangerie/values/openshift-light-values.yaml
+#
+# Les valeurs ci-dessous sont des points de départ, pas des mesures : surveiller les OOMKilled et le throttling CPU
+# (`oc get pods`, `oc adm top pods`) et remonter une limite si un pod redémarre. Le moins de ressources possible veut aussi
+# dire aucune tolérance aux pannes : un pod qui redémarre coupe le service le temps du redémarrage.
+
+backend:
+  replicaCount: 1
+  resources:
+    requests: {cpu: "50m", memory: "192Mi"}
+    limits: {cpu: "500m", memory: "1Gi"}
+
+frontend:
+  replicaCount: 1
+  resources:
+    requests: {cpu: "25m", memory: "64Mi"}
+    limits: {cpu: "250m", memory: "256Mi"}
+
+worker_ocr:
+  replicaCount: 1
+  resources:
+    requests: {cpu: "100m", memory: "256Mi"}
+    limits: {cpu: "1", memory: "1Gi"}
+
+# Sous-chart
+redis:
+  resources:
+    requests: {cpu: "50m", memory: "128Mi"}
+    limits: {cpu: "500m", memory: "512Mi"}

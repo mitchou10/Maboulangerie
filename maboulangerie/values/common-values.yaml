@@ -1,0 +1,50 @@
+# Values communes à tous les environnements déployés (dev, recette, prod…). Elles se superposent à celles du chart
+# (`../values.yaml`) et sont elles-mêmes surchargées par les values propres à chaque environnement : hôtes, domaines,
+# ressources, URL publiques. Celles-là ne vont pas dans ce dépôt public, elles se posent côté Argo CD.
+#   helm template maboulangerie ./maboulangerie -f maboulangerie/values/common-values.yaml -f <values de l'environnement>.yaml
+#
+# Les noms ci-dessous supposent une release nommée `maboulangerie` (les Services s'appellent alors `maboulangerie-backend`,
+# `maboulangerie-redis`…). Avec un autre nom de release, adapter `MABOULANGERIE_URL` du worker.
+
+# Les images viennent de GitHub Container Registry (`ghcr.io/mitchou10/maboulangerie/<service>`, voir cd.yml) : c'est déjà
+# la valeur par défaut du chart, rien à poser ici. Tag vide = `appVersion` du chart. Si les packages ghcr sont privés,
+# ajouter un `imagePullSecrets` avec un jeton `read:packages`.
+
+# Les secrets ne sont jamais écrits dans ces fichiers : ce sont des Secrets Kubernetes que la plateforme crée (Vault Secrets
+# Operator, External Secrets, scellés…), chargés tels quels dans l'environnement du conteneur. Ils doivent exister dans le
+# namespace avant l'install, y compris pour le job de migration (hook `pre-install`).
+#
+#   maboulangerie-backend-secrets : DATABASE_URL, ENCRYPTION_KEYS, EMAIL_INDEX_KEY, KEYCLOAK_CLIENT_SECRET
+#   maboulangerie-worker-secrets  : MABOULANGERIE_API_KEY (clé de worker `mbk_…`, à créer dans l'administration)
+
+backend:
+  envCm:
+    KEYCLOAK_REALM: "maboulangerie"
+    KEYCLOAK_CLIENT_ID: "maboulangerie-backend"
+    # Le cookie de session n'est posé qu'en HTTPS.
+    SESSION_COOKIE_SECURE: "true"
+  envFrom:
+    - secretRef:
+        name: maboulangerie-backend-secrets
+  # KEYCLOAK_URL, KEYCLOAK_PUBLIC_URL, BACKEND_PUBLIC_URL et FRONTEND_URL dépendent de l'environnement : à poser dans
+  # `backend.envCm` de ses values.
+
+# La migration Alembic lit la base et les clés de chiffrement : mêmes Secrets que le backend.
+jobs:
+  migration:
+    envFrom:
+      - secretRef:
+          name: maboulangerie-backend-secrets
+
+# Le worker OCR attend une clé de worker : désactivé tant que `maboulangerie-worker-secrets` n'existe pas.
+worker_ocr:
+  enabled: true
+  envCm:
+    MABOULANGERIE_URL: "http://maboulangerie-backend:80"
+  envFrom:
+    - secretRef:
+        name: maboulangerie-worker-secrets
+
+# Redis ne sert que de broker aux workers : pas d'authentification (réseau du namespace uniquement), un seul nœud.
+redis:
+  enabled: true

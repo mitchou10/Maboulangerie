@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0-rc](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.1.2...frontend-v0.2.0-rc) (2026-12-02)
+
+
+### Features
+
+* show frontend/backend versions and status in the footer ([a83a827](https://github.com/mitchou10/Maboulangerie/commit/a83a827afae710ecba55bc440bd19d3dbaadb096))
+* show the service catalogue on the landing page ([313539b](https://github.com/mitchou10/Maboulangerie/commit/313539bdc43841f8529e7ee1262700d56d85e556))
+* wire the frontend to the BFF session (login/logout) ([998ede3](https://github.com/mitchou10/Maboulangerie/commit/998ede37271079ba09a5701506ce45e505f0095d))
+
 ## [0.1.2](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.1.1...frontend-v0.1.2) (2026-12-02)
 
 

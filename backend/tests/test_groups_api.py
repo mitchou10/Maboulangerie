@@ -142,3 +142,32 @@ async def test_group_admin_can_list_and_remove_members(client: httpx.AsyncClient
 
     deletion = await client.delete(f"/api/groups/{group['id']}/members/{member['id']}")
     assert deletion.status_code == 204
+
+
+async def test_a_member_sees_their_own_groups_and_role(client: httpx.AsyncClient) -> None:
+    _sign_in_as("platform-admin@example.com", is_admin=True)
+    group = (await client.post("/api/groups", json={"name": f"Group {uuid.uuid4()}"})).json()
+    await client.post(
+        f"/api/groups/{group['id']}/members",
+        json={"email": "member-view@example.com", "role": "member"},
+    )
+
+    _sign_in_as("member-view@example.com", is_admin=False)
+    response = await client.get("/api/groups/mine")
+
+    assert response.status_code == 200
+    assert {
+        "id": group["id"],
+        "name": group["name"],
+        "description": group["description"],
+        "role": "member",
+    } in (response.json())
+
+
+async def test_mine_is_empty_for_someone_in_no_group(client: httpx.AsyncClient) -> None:
+    _sign_in_as(f"nobody-{uuid.uuid4()}@example.com", is_admin=False)
+
+    response = await client.get("/api/groups/mine")
+
+    assert response.status_code == 200
+    assert response.json() == []

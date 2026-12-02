@@ -5,13 +5,15 @@ key) or a group's service account. Everyone sees their own tasks; a platform adm
 id. The data of a task (input, params, output, logs) is encrypted in the database.
 """
 
+from collections import defaultdict
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from jsonschema.exceptions import ValidationError
 from jsonschema.validators import validator_for
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import email_index
@@ -25,7 +27,17 @@ from app.core.task_dispatch import Dispatcher
 from app.db import get_db
 from app.models.service import Service
 from app.models.task import Task, TaskLog, TaskStatus
-from app.schemas.tasks import TaskCreate, TaskLogRead, TaskRead, TaskSummary
+from app.schemas.tasks import (
+    ServiceTaskStats,
+    TaskCreate,
+    TaskDayStats,
+    TaskKindStats,
+    TaskLogRead,
+    TaskRead,
+    TaskStats,
+    TaskStatusCounts,
+    TaskSummary,
+)
 
 router = APIRouter(tags=["Tasks"], dependencies=[Depends(enforce_group_rate_limits)])
 
@@ -159,19 +171,30 @@ async def list_tasks(
     db: DbSession,
     page: PaginationDep,
     service_id: Annotated[UUID | None, Query()] = None,
+    task_name: Annotated[str | None, Query(description="One task of the service(s)")] = None,
     task_status: Annotated[
         str | None, Query(alias="status", pattern="^(pending|running|succeeded|failed)$")
     ] = None,
+    scope: Annotated[str, Query(pattern="^(mine|all)$")] = "mine",
 ) -> Page[TaskSummary]:
-    """The caller's own tasks, newest first."""
+    """The caller's own tasks, newest first. `scope=all` (platform admin) lists everyone's: how a
+    service is used, whoever asked. The state is shown, never the data a task carries."""
+    if scope == "all" and not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a platform admin can see the tasks of everyone",
+        )
     stmt = (
         select(Task, Service.name)
         .join(Service, Service.id == Task.service_id)
-        .where(_owned_by(user))
         .order_by(Task.created_at.desc(), Task.id)
     )
+    if scope == "mine":
+        stmt = stmt.where(_owned_by(user))
     if service_id:
         stmt = stmt.where(Task.service_id == service_id)
+    if task_name:
+        stmt = stmt.where(func.lower(Task.task_name) == task_name.lower())
     if task_status:
         stmt = stmt.where(Task.status == task_status)
     rows, total = await paginate(db, stmt, page)
@@ -180,6 +203,169 @@ async def list_tasks(
         total=total,
         limit=page.limit,
         offset=page.offset,
+    )
+
+
+@router.get("/tasks/stats", response_model=TaskStats)
+async def task_stats(
+    user: CurrentUser,
+    db: DbSession,
+    days: Annotated[int, Query(ge=1, le=90)] = 7,
+    scope: Annotated[str, Query(pattern="^(mine|all)$")] = "mine",
+) -> TaskStats:
+    """The dashboard: counts by state, success rate, durations, activity per day and per service,
+    and the latest failures, over the last `days` days. `scope=all` (platform admin) covers every
+    task of the platform; counts reveal nothing of what a task carries."""
+    if scope == "all" and not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a platform admin can see the tasks of everyone",
+        )
+    today = now().date()
+    first_day = today - timedelta(days=days - 1)
+    since = datetime.combine(first_day, time.min, tzinfo=UTC)
+    conditions = [Task.created_at >= since]
+    if scope == "mine":
+        conditions.append(_owned_by(user))
+    duration = func.extract("epoch", Task.finished_at - Task.started_at)
+    finished_ok = (Task.status == TaskStatus.SUCCEEDED.value) & Task.started_at.is_not(None)
+
+    counts = dict(
+        (
+            await db.execute(
+                select(Task.status, func.count()).where(*conditions).group_by(Task.status)
+            )
+        ).all()
+    )
+    by_status = TaskStatusCounts(
+        **{k: v for k, v in counts.items() if k in TaskStatusCounts.model_fields}
+    )
+    done = by_status.succeeded + by_status.failed
+
+    average, p95 = (
+        await db.execute(
+            select(
+                func.avg(duration).filter(finished_ok),
+                func.percentile_cont(0.95).within_group(duration).filter(finished_ok),
+            ).where(*conditions)
+        )
+    ).one()
+
+    per_day: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    day = func.date_trunc("day", func.timezone("UTC", Task.created_at))
+    for row in (
+        await db.execute(
+            select(day, Task.status, func.count()).where(*conditions).group_by(day, Task.status)
+        )
+    ).all():
+        per_day[row[0].date()][row[1]] += row[2]
+    timeline = []
+    for offset in range(days):
+        current = first_day + timedelta(days=offset)
+        counted = per_day[current]
+        timeline.append(
+            TaskDayStats(
+                day=current,
+                total=sum(counted.values()),
+                succeeded=counted["succeeded"],
+                failed=counted["failed"],
+            )
+        )
+
+    p95_sql = func.percentile_cont(0.95).within_group(duration).filter(finished_ok)
+    succeeded_n = func.count(Task.id).filter(Task.status == "succeeded")
+    failed_n = func.count(Task.id).filter(Task.status == "failed")
+    services = [
+        ServiceTaskStats(
+            service_id=row.id,
+            service_name=row.name,
+            total=row.total,
+            succeeded=row.succeeded,
+            running=row.running,
+            failed=row.failed,
+            average_duration_seconds=row.average,
+            p95_duration_seconds=row.p95,
+        )
+        for row in (
+            await db.execute(
+                select(
+                    Service.id,
+                    Service.name,
+                    func.count(Task.id).label("total"),
+                    succeeded_n.label("succeeded"),
+                    func.count(Task.id).filter(Task.status == "running").label("running"),
+                    failed_n.label("failed"),
+                    func.avg(duration).filter(finished_ok).label("average"),
+                    p95_sql.label("p95"),
+                )
+                .join(Task, Task.service_id == Service.id)
+                .where(*conditions)
+                .group_by(Service.id, Service.name)
+                .order_by(func.count(Task.id).desc(), Service.name)
+            )
+        ).all()
+    ]
+
+    kinds = [
+        TaskKindStats(
+            service_id=row.id,
+            service_name=row.name,
+            task_name=row.task_name,
+            total=row.total,
+            succeeded=row.succeeded,
+            failed=row.failed,
+            in_progress=row.total - row.succeeded - row.failed,
+            error_rate=row.failed / (row.succeeded + row.failed)
+            if row.succeeded + row.failed
+            else None,
+            average_duration_seconds=row.average,
+            p95_duration_seconds=row.p95,
+            max_duration_seconds=row.longest,
+            last_used_at=row.last_used,
+        )
+        for row in (
+            await db.execute(
+                select(
+                    Service.id,
+                    Service.name,
+                    Task.task_name,
+                    func.count(Task.id).label("total"),
+                    succeeded_n.label("succeeded"),
+                    failed_n.label("failed"),
+                    func.avg(duration).filter(finished_ok).label("average"),
+                    p95_sql.label("p95"),
+                    func.max(duration).filter(finished_ok).label("longest"),
+                    func.max(Task.created_at).label("last_used"),
+                )
+                .join(Task, Task.service_id == Service.id)
+                .where(*conditions)
+                .group_by(Service.id, Service.name, Task.task_name)
+                .order_by(func.count(Task.id).desc(), Service.name, Task.task_name)
+            )
+        ).all()
+    ]
+
+    failures = (
+        await db.execute(
+            select(Task, Service.name)
+            .join(Service, Service.id == Task.service_id)
+            .where(*conditions, Task.status == "failed")
+            .order_by(Task.finished_at.desc(), Task.id)
+            .limit(5)
+        )
+    ).all()
+
+    return TaskStats(
+        days=days,
+        total=sum(counts.values()),
+        by_status=by_status,
+        success_rate=by_status.succeeded / done if done else None,
+        average_duration_seconds=average,
+        p95_duration_seconds=p95,
+        timeline=timeline,
+        services=services,
+        tasks=kinds,
+        recent_failures=[TaskSummary(**to_summary(row.Task, row.name)) for row in failures],
     )
 
 

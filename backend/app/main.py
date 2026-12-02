@@ -1,12 +1,30 @@
 """Maboulangerie backend entry point.
 
-Minimal FastAPI application kept intentionally small: it only exists so the
-CI/CD pipeline (lint, tests, Docker build) has a real target to run against.
+FastAPI BFF (Backend For Frontend): the browser never talks to Keycloak directly, only to this
+backend via a session cookie - see app/routers/auth.py and the root README.
 """
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import KeycloakSettings
+from app.routers.auth import router as auth_router
 
 app = FastAPI(title="Maboulangerie API")
+
+_keycloak_settings = KeycloakSettings()
+
+# Explicit origin (not "*") required: credentialed cookie requests are rejected by browsers if
+# allow_origins is a wildcard.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_keycloak_settings.frontend_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_router, prefix="/api/auth")
 
 
 @app.get("/health")

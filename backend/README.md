@@ -32,6 +32,23 @@ dans `extras`).
 | ----------- | -------------------------- | ------------------------------------- |
 | `REDIS_URL` | `redis://localhost:6379/0` | Sessions, états d'auth en attente, rate-limit. |
 
+### Base de données (`DatabaseSettings`)
+
+| Variable       | Défaut                                                                       | Description                    |
+| -------------- | ----------------------------------------------------------------------------- | ------------------------------ |
+| `DATABASE_URL` | `postgresql+asyncpg://maboulangerie:maboulangerie@localhost:5432/maboulangerie` | URL Postgres (driver asyncpg). |
+
+### Chiffrement (`EncryptionSettings`)
+
+Les données personnelles (e-mails des membres de groupe, voir [app/models/group.py](app/models/group.py))
+sont chiffrées en base (AES-256-GCM, [app/core/crypto.py](app/core/crypto.py)) : la clé ne passe
+jamais dans les requêtes SQL. Aucune valeur par défaut : une clé connue de tous ne protégerait rien.
+
+| Variable          | Description                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------- |
+| `ENCRYPTION_KEYS`  | `identifiant:clé,identifiant:clé` ; chaque clé fait 32 octets en base64 (`openssl rand -base64 32`). La **première** chiffre ; les suivantes ne servent qu'à relire, le temps d'une rotation. |
+| `EMAIL_INDEX_KEY` | Clé de l'empreinte des e-mails (même format de 32 octets, sans identifiant), distincte des précédentes. Permet de retrouver une adhésion à un groupe par e-mail sans déchiffrer toutes les lignes. |
+
 ### TLS des appels sortants (`TlsSettings`)
 
 | Variable        | Défaut | Description                                                                |
@@ -60,6 +77,29 @@ Les sessions sont stockées côté Redis, jamais exposées au navigateur au-del�
 opaque (le cookie HttpOnly). `VERIFY_TOKEN_MODEL=full-access` bascule sur une identité fixe sans
 Keycloak ni Redis (tests).
 
+## Modèle de données
+
+Deux tables pour l'instant (voir [app/models/group.py](app/models/group.py)) :
+
+- **`groups`** : les groupes de l'application (`name`, `description`).
+- **`user_groups`** : l'appartenance d'une personne à un groupe. La personne est identifiée par
+  son e-mail (chiffré en base) : pas de table `users` séparée, l'identité vit dans Keycloak.
+  `email_index` est l'empreinte de l'e-mail, utilisée pour retrouver une adhésion sans déchiffrer
+  (et pour empêcher qu'une même adresse rejoigne deux fois le même groupe).
+
+Seul un admin Keycloak peut créer un groupe ou y ajouter une personne (règle appliquée au niveau
+de l'API, pas encore écrite à ce stade - uniquement le modèle de données pour l'instant).
+
+## Migrations
+
+```bash
+uv run alembic upgrade head                        # applique les migrations
+uv run alembic revision --autogenerate -m "..."    # en génère une nouvelle à partir des modèles
+```
+
+En local via `docker compose up`, le service `migrate` applique les migrations avant que le
+backend ne démarre (voir `docker-compose.yaml` à la racine).
+
 ## Développement
 
 ```bash
@@ -76,6 +116,14 @@ dépôt : `docker compose up` (voir le [README principal](../README.md)).
 uv run pytest
 ```
 
-Les tests de `/api/auth/login` passent par un vrai Redis (rate-limiting) : lancez-en un en local
-(`docker run --rm -p 6379:6379 redis:7-alpine`) avant `uv run pytest`, ou laissez la CI s'en
-charger (service `redis` du job `unit-tests-backend`).
+Les tests de `/api/auth/login` passent par un vrai Redis (rate-limiting), et ceux de
+`app/models/` par un vrai Postgres (migré). Lancez-les en local avant `uv run pytest` :
+
+```bash
+docker run --rm -p 6379:6379 redis:7-alpine
+docker run --rm -e POSTGRES_USER=maboulangerie -e POSTGRES_PASSWORD=maboulangerie \
+  -e POSTGRES_DB=maboulangerie -p 5432:5432 postgres:16-alpine
+uv run alembic upgrade head
+```
+
+ou laissez la CI s'en charger (services `redis`/`postgres` du job `unit-tests-backend`).

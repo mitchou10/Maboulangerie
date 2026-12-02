@@ -25,6 +25,7 @@ const stubs = {
   RateLimitField: true,
   GroupServicesPanel: { template: "<div class='stub-services' />" },
   GroupMembersPanel: { template: "<div class='stub-panel' />" },
+  ApiKeysPanel: { template: "<div class='stub-keys' />" },
   DsfrModal: {
     props: ["opened"],
     template: "<div class='stub-modal' :data-opened='opened'><slot /></div>",
@@ -35,6 +36,10 @@ const stubs = {
 async function open(wrapper: ReturnType<typeof mount>, name: string) {
   const card = wrapper.findAll(".fr-card__title button").find((b) => b.text() === name);
   await card!.trigger("click");
+}
+
+async function tab(wrapper: ReturnType<typeof mount>, label: string) {
+  await wrapper.findAll("[role=tab]").find((t) => t.text() === label)!.trigger("click");
 }
 
 describe("GroupsPage", () => {
@@ -53,7 +58,22 @@ describe("GroupsPage", () => {
     await open(wrapper, "Boulangers");
 
     expect(wrapper.find(".stub-modal").attributes("data-opened")).toBe("true");
+    // One section at a time: the general one first, the others behind their tab.
+    expect(wrapper.findAll("[role=tab]").map((t) => t.text())).toEqual([
+      "Général",
+      "Services",
+      "Membres",
+      "Clés d'API",
+    ]);
+    expect(wrapper.findAll(".stub-panel")).toHaveLength(0);
+
+    await tab(wrapper, "Membres");
     expect(wrapper.findAll(".stub-panel")).toHaveLength(1);
+    expect(wrapper.findAll(".stub-keys")).toHaveLength(0);
+
+    await tab(wrapper, "Clés d'API");
+    expect(wrapper.findAll(".stub-keys")).toHaveLength(1);
+    expect(wrapper.findAll(".stub-panel")).toHaveLength(0);
   });
 
   it("does not offer member management for a group where the caller is only a member", async () => {
@@ -63,6 +83,7 @@ describe("GroupsPage", () => {
     await open(wrapper, "Clients");
 
     expect(wrapper.find(".stub-modal").attributes("data-opened")).toBe("true");
+    expect(wrapper.findAll("[role=tab]").map((t) => t.text())).toEqual(["Général", "Services"]);
     expect(wrapper.findAll(".stub-panel")).toHaveLength(0);
     expect(wrapper.text()).toContain("5 requêtes par minute");
   });

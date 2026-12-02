@@ -26,6 +26,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/cles-api",
+      name: "api-keys",
+      component: () => import("@/pages/ApiKeysPage.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/administration",
       component: () => import("@/pages/AdministrationPage.vue"),
       meta: { requiresAuth: true, requiresAdmin: true },

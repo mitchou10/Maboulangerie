@@ -17,12 +17,22 @@ instances.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
+from app.models.encrypted import EncryptedString
 
 
 class Service(UUIDMixin, TimestampMixin, Base):
@@ -33,10 +43,14 @@ class Service(UUIDMixin, TimestampMixin, Base):
     # When a worker first registered for this service; NULL = nothing ever has ("pending"). Kept on
     # the service because instances come and go.
     registered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The queue this service's workers consume. One queue belongs to one service: two services
+    # can't share it (their workers would take each other's tasks). NULL until one is declared.
+    queue: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-# Two services don't differ only by case.
+# Two services don't differ only by case, nor do two queues.
 Index("ux_services_lower_name", func.lower(Service.name), unique=True)
+Index("ux_services_lower_queue", func.lower(Service.queue), unique=True)
 
 
 class WorkerKey(UUIDMixin, TimestampMixin, Base):
@@ -98,3 +112,32 @@ class GroupService(UUIDMixin, TimestampMixin, Base):
         nullable=False,
         index=True,
     )
+
+
+class ApiKey(UUIDMixin, TimestampMixin, Base):
+    """A key to call the API without a browser session, belonging either to one person (a personal
+    key, acting as them) or to a group (its service account: it reaches the group's services and
+    draws on the group's rate limit). Like worker keys, only a hash is kept."""
+
+    __tablename__ = "api_keys"
+    __table_args__ = (
+        # Exactly one owner: a group, or a person.
+        CheckConstraint(
+            "(group_id IS NULL) <> (owner_email_index IS NULL)", name="ck_api_keys_one_owner"
+        ),
+    )
+
+    label: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="")
+    group_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("groups.id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
+    owner_email: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
+    owner_email_index: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    prefix: Mapped[str] = mapped_column(String, nullable=False)
+    key_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

@@ -19,6 +19,8 @@ class ServiceCreate(BaseModel):
 
     name: str = Field(min_length=1, max_length=100)
     description: str = ""
+    # The queue its workers consume; one queue can only belong to one service.
+    queue: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class ServiceUpdate(BaseModel):
@@ -29,6 +31,7 @@ class ServiceRead(BaseModel):
     id: UUID
     name: str
     description: str
+    queue: str | None
     # Instances that registered and answer a heartbeat now / that registered but went silent.
     alive_instances: int
     silent_instances: int
@@ -82,6 +85,9 @@ class RegisterRequest(BaseModel):
     service: str = Field(min_length=1, max_length=100)
     # Used only when this registration creates the service (or the service has none yet).
     description: str = Field(default="", max_length=1000)
+    # The queue this worker consumes, which the service owns: another service can't use it, and
+    # neither can this one change it once set.
+    queue: str = Field(min_length=1, max_length=100)
     # Only to take an instance back after the backend forgot it: the backend gives the id.
     instance_id: str | None = Field(default=None, min_length=1, max_length=200)
     version: str = Field(default="", max_length=100)
@@ -111,3 +117,27 @@ class ServiceAccessRead(BaseModel):
 class MyServiceRead(ServiceAccessRead):
     # The caller's groups that give them access to it.
     groups: list[str]
+
+
+class ApiKeyCreate(BaseModel):
+    label: str = Field(default="", max_length=100)
+    # How long the key works: 30 days by default. null = never expires.
+    expires_in_seconds: int | None = Field(default=30 * 24 * 3600, ge=60, le=365 * 24 * 3600)
+
+
+class ApiKeyRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    label: str
+    prefix: str
+    created_at: datetime
+    expires_at: datetime | None
+    last_used_at: datetime | None
+    revoked_at: datetime | None
+
+
+class ApiKeyCreated(ApiKeyRead):
+    """Answer to creating a key: the only time the full key is ever returned."""
+
+    key: str

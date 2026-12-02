@@ -58,6 +58,7 @@ def backend() -> FakeBackend:
 def make_agent(backend: FakeBackend, **kwargs) -> ServiceAgent:
     return ServiceAgent(
         service="OCR",
+        queue="ocr",
         url="http://backend",
         api_key="mbk_test",
         transport=httpx.MockTransport(backend),
@@ -79,6 +80,7 @@ def test_the_first_tick_registers_the_service_and_receives_an_instance_id(
             "/api/registry/register",
             {
                 "service": "OCR",
+                "queue": "ocr",
                 "description": "Texte",
                 "instance_id": None,
                 "version": "1.2.3",
@@ -165,23 +167,26 @@ def test_configuration_comes_from_the_environment(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("MABOULANGERIE_URL", "http://backend/")
     monkeypatch.setenv("MABOULANGERIE_API_KEY", "mbk_test")
     monkeypatch.setenv("MABOULANGERIE_SERVICE", "Mail")
+    monkeypatch.setenv("MABOULANGERIE_QUEUE", "mail")
 
     agent = ServiceAgent()
 
-    assert agent.service == "Mail"
+    assert (agent.service, agent.queue) == ("Mail", "mail")
     assert str(agent._http.base_url) == "http://backend/api/registry/"
 
 
 @pytest.mark.parametrize(
-    "missing", ["MABOULANGERIE_URL", "MABOULANGERIE_API_KEY", "MABOULANGERIE_SERVICE"]
+    "missing",
+    ["MABOULANGERIE_URL", "MABOULANGERIE_API_KEY", "MABOULANGERIE_SERVICE", "MABOULANGERIE_QUEUE"],
 )
-def test_url_key_and_service_are_all_required(
+def test_url_key_service_and_queue_are_all_required(
     monkeypatch: pytest.MonkeyPatch, missing: str
 ) -> None:
     env = {
         "MABOULANGERIE_URL": "http://backend",
         "MABOULANGERIE_API_KEY": "mbk_test",
         "MABOULANGERIE_SERVICE": "OCR",
+        "MABOULANGERIE_QUEUE": "ocr",
     }
     for name, value in env.items():
         if name == missing:

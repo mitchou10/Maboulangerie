@@ -11,12 +11,15 @@ from app.models.group import UserGroup
 from app.models.service import GroupService
 
 
-def accessible_service_ids(email: str):
-    """A subquery of the ids of the services this person reaches through their groups."""
+def accessible_service_ids(user: RequestContext):
+    """A subquery of the ids of the services the caller reaches: through the groups they belong
+    to, or, for a group's service account, through that group alone."""
+    if user.group_id:
+        return select(GroupService.service_id).where(GroupService.group_id == UUID(user.group_id))
     return (
         select(GroupService.service_id)
         .join(UserGroup, UserGroup.group_id == GroupService.group_id)
-        .where(UserGroup.email_index == email_index(email))
+        .where(UserGroup.email_index == email_index(user.email))
     )
 
 
@@ -25,6 +28,6 @@ async def can_use_service(db: AsyncSession, user: RequestContext, service_id: UU
     if user.is_admin:
         return True
     found = await db.scalar(
-        accessible_service_ids(user.email).where(GroupService.service_id == service_id)
+        accessible_service_ids(user).where(GroupService.service_id == service_id)
     )
     return found is not None

@@ -15,6 +15,7 @@ logger = logging.getLogger("maboulangerie_sdk")
 URL_ENV = "MABOULANGERIE_URL"
 API_KEY_ENV = "MABOULANGERIE_API_KEY"
 SERVICE_ENV = "MABOULANGERIE_SERVICE"
+QUEUE_ENV = "MABOULANGERIE_QUEUE"
 DEFAULT_INTERVAL_SECONDS = 30.0
 REQUEST_TIMEOUT_SECONDS = 10.0
 
@@ -23,16 +24,19 @@ class ServiceAgent:
     """One per worker process.
 
     ``service`` is the name of the service this worker is an instance of: the backend creates the
-    service the first time one registers, and gives each instance its id. ``url``, ``api_key`` and
-    ``service`` default to ``MABOULANGERIE_URL``, ``MABOULANGERIE_API_KEY`` and
-    ``MABOULANGERIE_SERVICE``. The key is a worker key made in the administration (it may be
-    limited to one service name).
+    service the first time one registers, and gives each instance its id. ``queue`` is the queue the
+    worker consumes: it belongs to that service alone, and the backend refuses (409) another service
+    on the same queue, or this service on another one. ``url``, ``api_key``,
+    ``service`` and ``queue`` default to ``MABOULANGERIE_URL``, ``MABOULANGERIE_API_KEY``,
+    ``MABOULANGERIE_SERVICE`` and ``MABOULANGERIE_QUEUE``. The key is a worker key made in the
+    administration (it may be limited to one service name).
     """
 
     def __init__(
         self,
         *,
         service: str | None = None,
+        queue: str | None = None,
         description: str = "",
         url: str | None = None,
         api_key: str | None = None,
@@ -43,11 +47,14 @@ class ServiceAgent:
         service = service or os.environ.get(SERVICE_ENV)
         url = url or os.environ.get(URL_ENV)
         api_key = api_key or os.environ.get(API_KEY_ENV)
-        if not url or not api_key or not service:
+        queue = queue or os.environ.get(QUEUE_ENV)
+        if not url or not api_key or not service or not queue:
             raise ValueError(
-                f"{URL_ENV}, {API_KEY_ENV} and a service name ({SERVICE_ENV}) are required"
+                f"{URL_ENV}, {API_KEY_ENV}, a service name ({SERVICE_ENV}) and a queue "
+                f"({QUEUE_ENV}) are required"
             )
         self.service = service
+        self.queue = queue
         self.description = description
         self.version = version
         self.info = info or {}
@@ -116,6 +123,7 @@ class ServiceAgent:
             "/register",
             json={
                 "service": self.service,
+                "queue": self.queue,
                 "description": self.description,
                 # Only set once the backend gave one: lets it take the same instance back.
                 "instance_id": self.instance_id,

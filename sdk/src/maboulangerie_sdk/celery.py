@@ -14,7 +14,7 @@ import os
 from celery import Celery
 from celery.signals import worker_ready, worker_shutdown
 
-from maboulangerie_sdk.agent import API_KEY_ENV, URL_ENV, ServiceAgent
+from maboulangerie_sdk.agent import API_KEY_ENV, QUEUE_ENV, URL_ENV, ServiceAgent
 
 logger = logging.getLogger("maboulangerie_sdk")
 
@@ -39,10 +39,13 @@ def attach_from_env(app: Celery, **agent_options) -> ServiceAgent | None:
     """Like `attach`, configured from the environment. Does nothing (returns None) when
     MABOULANGERIE_URL / MABOULANGERIE_API_KEY are not set, so a worker still runs on its own, in
     development or in tests. The service name is `agent_options["service"]` or
-    MABOULANGERIE_SERVICE."""
+    MABOULANGERIE_SERVICE; the queue is `agent_options["queue"]`, MABOULANGERIE_QUEUE, or else the
+    worker's default queue (`task_default_queue`)."""
     if not os.environ.get(URL_ENV) or not os.environ.get(API_KEY_ENV):
         logger.info(
             "%s / %s not set: not reporting to the Maboulangerie backend", URL_ENV, API_KEY_ENV
         )
         return None
+    if not agent_options.get("queue") and not os.environ.get(QUEUE_ENV):
+        agent_options["queue"] = app.conf.task_default_queue
     return attach(app, ServiceAgent(**agent_options))

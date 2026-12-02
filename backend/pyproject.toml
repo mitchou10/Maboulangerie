@@ -1,6 +1,6 @@
 [project]
 name = "app-backend"
-version = "0.2.0-rc"
+version = "0.2.0"
 description = "Maboulangerie backend (FastAPI)"
 readme = "README.md"
 requires-python = ">=3.12"

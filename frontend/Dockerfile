@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 # Node 25+ no longer bundles corepack; installing it from npm keeps this Dockerfile working
 # whichever Node version it is bumped to (this also still works on Node 22). --force: npm refuses

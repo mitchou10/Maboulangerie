@@ -506,3 +506,91 @@ async def test_an_admin_can_create_a_service_with_a_queue_but_not_a_taken_one(
     assert created.json()["queue"] == queue
     taken = await client.post("/api/admin/services", json={"name": _name(), "queue": queue})
     assert taken.status_code == 409
+
+
+# --- JSON Schema contract ---------------------------------------------------------------------
+
+INPUT = {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}
+OUTPUT = {"type": "object", "properties": {"text": {"type": "string"}}}
+
+
+async def test_a_worker_declares_the_input_and_output_of_its_service(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    name = _name()
+    response = await _register(client, key, name, input_schema=INPUT, output_schema=OUTPUT)
+    assert response.status_code == 200
+
+    service = await _find(client, name)
+    assert (service["input_schema"], service["output_schema"]) == (INPUT, OUTPUT)
+
+
+async def test_a_schema_that_is_not_json_schema_is_refused(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name = _name()
+    response = await _register(client, key, name, input_schema={"type": "not-a-type"})
+    assert response.status_code == 422
+    assert "JSON Schema" in response.text
+    sign_in_as(ADMIN, is_admin=True)
+    assert (
+        await client.post(
+            "/api/admin/services", json={"name": _name(), "output_schema": {"type": 3}}
+        )
+    ).status_code == 422
+
+
+async def test_the_contract_is_optional(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name = _name()
+    await _register(client, key, name)
+    service = await _find(client, name)
+    assert (service["input_schema"], service["output_schema"]) == (None, None)
+
+
+async def test_a_worker_cannot_replace_a_declared_contract(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    await _register(client, key, name, queue=queue, input_schema=INPUT)
+
+    same = await _register(client, key, name, queue=queue, input_schema=INPUT)
+    other = await _register(client, key, name, queue=queue, input_schema={"type": "string"})
+    assert (same.status_code, other.status_code) == (200, 409)
+    assert (await _find(client, name))["input_schema"] == INPUT
+
+
+async def test_a_worker_can_complete_a_contract_that_was_partly_declared(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    await _register(client, key, name, queue=queue, input_schema=INPUT)
+    await _register(client, key, name, queue=queue, output_schema=OUTPUT)
+    service = await _find(client, name)
+    assert (service["input_schema"], service["output_schema"]) == (INPUT, OUTPUT)
+
+
+async def test_an_admin_sets_and_removes_a_schema_so_a_new_contract_can_be_declared(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    await _register(client, key, name, queue=queue, input_schema=INPUT)
+    service = await _find(client, name)
+
+    sign_in_as(ADMIN, is_admin=True)
+    # Leaving a field out keeps it; an explicit null removes it.
+    kept = await client.patch(f"/api/admin/services/{service['id']}", json={"description": "d"})
+    assert kept.json()["input_schema"] == INPUT
+    removed = await client.patch(
+        f"/api/admin/services/{service['id']}", json={"input_schema": None}
+    )
+    assert removed.json()["input_schema"] is None
+    invalid = await client.patch(
+        f"/api/admin/services/{service['id']}", json={"output_schema": {"type": 3}}
+    )
+    assert invalid.status_code == 422
+
+    new = {"type": "string"}
+    assert (await _register(client, key, name, queue=queue, input_schema=new)).status_code == 200
+    assert (await _find(client, name))["input_schema"] == new

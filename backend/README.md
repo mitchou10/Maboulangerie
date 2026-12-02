@@ -164,6 +164,8 @@ faire. Les instances muettes sont purgées à l'enregistrement suivant du même 
 
 Un worker déclare aussi la **queue** qu'il consomme (`queue`, obligatoire à l'enregistrement). Une queue n'appartient qu'à **un seul service** : 409 si un autre service la déclare déjà, et un service garde la queue déclarée la première fois (409 s'il en annonce une autre). Ainsi tous les workers d'un service partagent sa queue et deux services ne se volent pas leurs tâches.
 
+Un service déclare son **contrat** en JSON Schema : `input_schema` et `output_schema` (facultatifs, à l'enregistrement ou à la création du service). Le backend vérifie que ce sont de vrais JSON Schema (422 sinon). Le premier à les déclarer les fixe ; un worker qui en déclare un différent reçoit 409. `PATCH /api/admin/services/{id}` les modifie, et `null` les retire pour en déclarer un nouveau.
+
 Une clé expire par défaut au bout d'**1 h** (`expires_in_seconds` à la création : `3600` par défaut, `null` pour une clé sans expiration). L'expiration ne bloque que les **nouveaux enregistrements** (401 « This worker key has expired ») : les instances déjà enregistrées continuent leurs heartbeats. Seule la révocation coupe tout.
 
 ### Clés d'API des personnes et des groupes

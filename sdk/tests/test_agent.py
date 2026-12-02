@@ -69,7 +69,13 @@ def make_agent(backend: FakeBackend, **kwargs) -> ServiceAgent:
 def test_the_first_tick_registers_the_service_and_receives_an_instance_id(
     backend: FakeBackend,
 ) -> None:
-    agent = make_agent(backend, description="Texte", version="1.2.3", info={"queues": ["ocr"]})
+    agent = make_agent(
+        backend,
+        description="Texte",
+        version="1.2.3",
+        info={"queues": ["ocr"]},
+        input_schema={"type": "object"},
+    )
     assert agent.instance_id is None
 
     agent.tick()
@@ -82,6 +88,8 @@ def test_the_first_tick_registers_the_service_and_receives_an_instance_id(
                 "service": "OCR",
                 "queue": "ocr",
                 "description": "Texte",
+                "input_schema": {"type": "object"},
+                "output_schema": None,
                 "instance_id": None,
                 "version": "1.2.3",
                 "info": {"queues": ["ocr"]},

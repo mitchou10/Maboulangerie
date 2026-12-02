@@ -27,6 +27,8 @@ envoie un heartbeat toutes les 30 s. Le backend en déduit si le service est en 
        app,
        service="OCR",
        queue="ocr",
+       input_schema={"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
+       output_schema={"type": "object", "properties": {"text": {"type": "string"}}},
        description="Extraction de texte à partir de documents scannés.",
        version="1.0.0",
    )
@@ -49,6 +51,10 @@ agent.stop()  # arrête le heartbeat et retire l'instance
 
 ## Comportement
 
+- **Un service déclare son contrat en JSON Schema** (`input_schema`, `output_schema`, facultatifs). Le
+  backend vérifie que ce sont de vrais JSON Schema (422 sinon). Le premier worker qui les déclare les
+  fixe ; un worker qui en déclare un différent est refusé (409), pour que le contrat ne change pas par
+  accident. Un admin peut le retirer (`PATCH` avec `null`) pour en déclarer un nouveau.
 - **Un service possède sa queue.** Le worker déclare la queue qu'il consomme ; une queue n'appartient
   qu'à un seul service (le backend répond 409 si un autre service la déclare), et un service garde
   la queue qu'il a déclarée la première fois. Tous les workers d'un même service partagent donc la

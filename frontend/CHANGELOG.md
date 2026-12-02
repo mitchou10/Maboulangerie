@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.2.0...frontend-v0.3.0) (2026-12-02)
+
+
+### Features
+
+* add API keys for people and groups, and one queue per service ([56ebb4c](https://github.com/mitchou10/Maboulangerie/commit/56ebb4ce352cd52b06c625f5441d127065d886ea))
+* **frontend:** add app shell with a sidebar and profile menu ([0c528c9](https://github.com/mitchou10/Maboulangerie/commit/0c528c9626712df08a7fb0f5158370067753d9ff))
+* **frontend:** add Groupes and Administration pages ([9815dbc](https://github.com/mitchou10/Maboulangerie/commit/9815dbc487f19ea2fd5f061e3eb84947f571678c))
+* **frontend:** add services and worker keys pages ([7ef6cf3](https://github.com/mitchou10/Maboulangerie/commit/7ef6cf3a1eef54cfab1728b76ffd0b55eab22d8a))
+* **frontend:** add vue-router and a groups composable ([9d50aa0](https://github.com/mitchou10/Maboulangerie/commit/9d50aa012f416e2da075255b6570357c32b79479))
+* **frontend:** available tasks of a service as paginated cards with a curl example ([3e4b380](https://github.com/mitchou10/Maboulangerie/commit/3e4b3804725e7865bae9de052c0a0e246d7c515e))
+* **frontend:** make administration sections routed tabs ([f06e5b6](https://github.com/mitchou10/Maboulangerie/commit/f06e5b6618b496135a1437e74a1a71d69fb73948))
+* **frontend:** paginated task runs and their logs in the service modal ([ccf13ba](https://github.com/mitchou10/Maboulangerie/commit/ccf13ba11f2105c1125e108973b4094e4be6b00a))
+* **frontend:** show groups as paginated cards with a members modal ([bbcca68](https://github.com/mitchou10/Maboulangerie/commit/bbcca68e37928c65721975c4950eb28ec7837e00))
+* **frontend:** show tasks as paginated cards with a detail window ([0e04548](https://github.com/mitchou10/Maboulangerie/commit/0e045484e27257bb44232e41f89a8df1d2d36aa5))
+* **frontend:** tasks dashboard with usage, durations and errors per task and service ([2fad82b](https://github.com/mitchou10/Maboulangerie/commit/2fad82be24dc7dee0cb80d0b20e5e789ac5c589e))
+* services declare their input and output as JSON Schema ([3e24fc1](https://github.com/mitchou10/Maboulangerie/commit/3e24fc116dcaedd5ba705643d8212bef7c81e856))
+* workers declare the tasks of their service, each with its own contract ([b6ca7cf](https://github.com/mitchou10/Maboulangerie/commit/b6ca7cfd27ba64648aa75e184f3359e0e6f1a0a2))
+
+
+### Bug Fixes
+
+* **frontend:** pin the footer to the bottom of the viewport ([359beba](https://github.com/mitchou10/Maboulangerie/commit/359beba4e98698719af348b8bb50aa1bff860144))
+
+
+### Code Refactoring
+
+* **frontend:** extract CreateGroupForm into its own component ([1edb92e](https://github.com/mitchou10/Maboulangerie/commit/1edb92ebf9b3e65416d4bd622c60a33039c29040))
+
 ## [0.3.0-rc.1](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.3.0-rc...frontend-v0.3.0-rc.1) (2026-12-02)
 
 

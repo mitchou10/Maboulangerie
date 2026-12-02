@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.config import DatabaseSettings
 from app.core.crypto import email_index
-from app.models import Group, UserGroup
+from app.models import Group, GroupRole, UserGroup
 
 pytestmark = pytest.mark.anyio
 
@@ -39,6 +39,7 @@ async def test_create_group_and_membership_round_trips_the_email(session: AsyncS
     assert stored is not None
     assert stored.email == "person@example.com"
     assert stored.email_index == email_index("person@example.com")
+    assert stored.role == GroupRole.MEMBER
 
 
 async def test_deleting_a_group_cascades_to_its_memberships(session: AsyncSession) -> None:
@@ -55,6 +56,25 @@ async def test_deleting_a_group_cascades_to_its_memberships(session: AsyncSessio
     session.expire_all()  # The DB cascade deleted the row; drop the stale cached object too.
 
     assert await session.get(UserGroup, membership_id) is None
+
+
+async def test_a_member_can_be_added_as_a_group_admin(session: AsyncSession) -> None:
+    group = Group(name=f"Group {uuid.uuid4()}")
+    session.add(group)
+    await session.flush()
+
+    membership = UserGroup(
+        group_id=group.id,
+        email="admin@example.com",
+        email_index=email_index("admin@example.com"),
+        role=GroupRole.ADMIN,
+    )
+    session.add(membership)
+    await session.commit()
+
+    stored = await session.get(UserGroup, membership.id)
+    assert stored is not None
+    assert stored.role == GroupRole.ADMIN
 
 
 async def test_same_email_cannot_join_a_group_twice(session: AsyncSession) -> None:

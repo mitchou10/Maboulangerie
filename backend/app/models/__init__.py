@@ -1,4 +1,4 @@
 from .base import Base
-from .group import Group, UserGroup
+from .group import Group, GroupRole, UserGroup
 
-__all__ = ["Base", "Group", "UserGroup"]
+__all__ = ["Base", "Group", "GroupRole", "UserGroup"]

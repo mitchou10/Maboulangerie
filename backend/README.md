@@ -189,9 +189,16 @@ Côté worker (clé de worker, limitée au service de la tâche) : `POST /api/re
 `output_schema` de la tâche : sinon la tâche échoue, 422) et `fail`. Une tâche terminée est fermée (409), sauf
 pour d'ultimes logs.
 
-Le backend ne met que **l'id de la tâche** dans la queue du service (Celery, `CELERY_BROKER_URL`) :
-les données ne transitent jamais par le broker, le worker les demande au backend. Si le broker est
-injoignable, la tâche est marquée `failed` et la réponse est 503.
+Le backend ne met que **l'id de la tâche** dans la queue du service : les données ne transitent
+jamais par le broker, le worker les demande au backend. Si le broker est injoignable, la tâche est
+marquée `failed` et la réponse est 503.
+
+**Type de service** (`type`, fixé par le premier worker qui s'enregistre, 409 ensuite) : `celery`
+(par défaut) envoie un message Celery sur `CELERY_BROKER_URL` ; `simple` publie `{"task_id": "..."}`
+sur la queue du service du broker `SIMPLE_BROKER_URL` (`amqp://…` : RabbitMQ ; le schéma choisit le
+broker, d'autres pourront s'ajouter dans `app/core/task_dispatch.py`). Même route, même contrat,
+même SDK (`maboulangerie_sdk.simple`). Sans `SIMPLE_BROKER_URL`, une tâche d'un service simple
+échoue (503).
 
 **Chiffrement :** entrée, paramètres, sortie, message de progression, erreur et chaque ligne de log
 sont chiffrés en base (AES-256-GCM, comme les e-mails). Seuls l'état et les dates restent lisibles.

@@ -7,6 +7,8 @@ from jsonschema.validators import validator_for
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 ServiceStatus = Literal["healthy", "degraded", "down", "pending"]
+# How a service gets its tasks: through Celery, or by a message on a broker queue (simple).
+ServiceType = Literal["celery", "simple"]
 
 
 def _check_json_schema(schema: dict) -> dict:
@@ -37,6 +39,7 @@ class ServiceCreate(BaseModel):
     description: str = ""
     # The queue its workers consume; one queue can only belong to one service.
     queue: str | None = Field(default=None, min_length=1, max_length=100)
+    type: ServiceType = "celery"
 
 
 class ServiceUpdate(BaseModel):
@@ -79,6 +82,7 @@ class ServiceRead(BaseModel):
     name: str
     description: str
     queue: str | None
+    type: ServiceType
     # The kinds of task it runs, as declared by its workers.
     tasks: list[TaskDefinitionRead]
     # Instances that registered and answer a heartbeat now / that registered but went silent.
@@ -137,6 +141,8 @@ class RegisterRequest(BaseModel):
     # The queue this worker consumes, which the service owns: another service can't use it, and
     # neither can this one change it once set.
     queue: str = Field(min_length=1, max_length=100)
+    # How the backend hands it tasks. The service keeps the type it first registered with.
+    type: ServiceType = "celery"
     # The tasks this worker can run. The first worker to declare a task sets its contract; a worker
     # declaring a different one is refused, so the contract can't change by accident.
     tasks: list[TaskDefinition] = Field(default_factory=list, max_length=100)
@@ -172,6 +178,7 @@ class ServiceAccessRead(BaseModel):
     id: UUID
     name: str
     description: str
+    type: ServiceType
     status: ServiceStatus
 
 

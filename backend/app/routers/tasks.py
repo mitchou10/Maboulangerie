@@ -150,7 +150,7 @@ async def create_task(
     await db.refresh(task)
 
     try:
-        await dispatcher.send(str(task.id), service.queue)
+        await dispatcher.send(str(task.id), service.queue, service.type)
     except Exception as error:
         task.status = TaskStatus.FAILED.value
         task.error = "The task could not be handed to the workers"

@@ -638,3 +638,37 @@ async def test_an_api_key_used_as_a_worker_key_is_told_apart(client: httpx.Async
     )
     assert response.status_code == 401
     assert "not a worker key" in response.json()["detail"]
+
+
+# --- service types ----------------------------------------------------------------------------
+
+
+async def test_a_service_is_a_celery_service_unless_its_worker_says_otherwise(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    celery_name, simple_name = _name(), _name()
+    assert (await _register(client, key, celery_name)).status_code == 200
+    assert (await _register(client, key, simple_name, type="simple")).status_code == 200
+
+    assert (await _find(client, celery_name))["type"] == "celery"
+    assert (await _find(client, simple_name))["type"] == "simple"
+
+
+async def test_a_service_keeps_the_type_it_first_registered_with(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    await _register(client, key, name, queue=queue, type="simple")
+
+    response = await _register(client, key, name, queue=queue, type="celery")
+
+    assert response.status_code == 409
+    assert "simple" in response.json()["detail"]
+    assert (await _find(client, name))["type"] == "simple"
+
+
+async def test_an_unknown_service_type_is_refused(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    assert (await _register(client, key, _name(), type="carrier-pigeon")).status_code == 422

@@ -32,12 +32,14 @@ OUTPUT = {
 class FakeDispatcher:
     def __init__(self) -> None:
         self.sent: list[tuple[str, str]] = []
+        self.types: list[str] = []
         self.broken = False
 
-    async def send(self, task_id: str, queue: str) -> None:
+    async def send(self, task_id: str, queue: str, service_type: str = "celery") -> None:
         if self.broken:
             raise ConnectionError("broker down")
         self.sent.append((task_id, queue))
+        self.types.append(service_type)
 
 
 @pytest.fixture
@@ -642,3 +644,61 @@ async def test_only_an_admin_can_list_everyones_tasks(
     sign_in_as(_email("baker"), is_admin=False)
     assert (await client.get("/api/tasks", params={"scope": "all"})).status_code == 403
     assert (await client.get("/api/tasks", params={"scope": "bogus"})).status_code == 422
+
+
+async def test_the_type_of_the_service_goes_with_the_task_to_the_dispatcher(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    headers = await _worker_key(client)
+    name = f"svc-{uuid.uuid4()}"
+    body = {
+        "service": name,
+        "queue": f"q-{uuid.uuid4()}",
+        "type": "simple",
+        "tasks": [{"name": "read"}],
+    }
+    await client.post("/api/registry/register", json=body, headers=headers)
+    service = next(
+        s
+        for s in (await client.get("/api/admin/services", params={"limit": 100})).json()["items"]
+        if s["name"] == name
+    )
+
+    response = await _create(client, service, input={}, params={})
+
+    assert response.status_code == 202
+    assert dispatcher.types == ["simple"]
+
+
+async def test_a_simple_task_is_published_as_its_id_on_the_queue_of_the_broker(monkeypatch) -> None:
+    from unittest.mock import MagicMock
+
+    from app.core import task_dispatch
+
+    published: list[dict] = []
+    connection = MagicMock()
+    connection.__enter__.return_value = connection
+    connection.Producer.return_value.publish.side_effect = lambda body, **kw: published.append(
+        {"body": body, **kw}
+    )
+    seen: list[str] = []
+    monkeypatch.setattr(
+        task_dispatch, "Connection", lambda url, **kw: seen.append(url) or connection
+    )
+    monkeypatch.setenv("SIMPLE_BROKER_URL", "amqp://guest:guest@rabbit:5672//")
+
+    await task_dispatch.TaskDispatcher().send("task-1", "ocr", "simple")
+
+    assert seen == ["amqp://guest:guest@rabbit:5672//"]
+    assert published[0]["body"] == {"task_id": "task-1"}
+    assert published[0]["routing_key"] == "ocr"
+
+
+@pytest.mark.parametrize("url", ["", "redis://x:6379/0"])
+async def test_a_simple_task_without_a_usable_broker_is_refused(monkeypatch, url: str) -> None:
+    from app.core import task_dispatch
+
+    monkeypatch.setenv("SIMPLE_BROKER_URL", url)
+
+    with pytest.raises(RuntimeError):
+        await task_dispatch.TaskDispatcher().send("task-1", "ocr", "simple")

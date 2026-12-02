@@ -272,6 +272,7 @@ async def list_group_services(
             id=row.Service.id,
             name=row.Service.name,
             description=row.Service.description,
+            type=row.Service.type,
             status=status_of(row),
         )
         for row in rows

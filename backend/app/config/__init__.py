@@ -1,3 +1,4 @@
+from app.config.broker import SimpleBrokerSettings
 from app.config.database import DatabaseSettings
 from app.config.encryption import EncryptionSettings
 from app.config.keycloak import KeycloakSettings
@@ -9,5 +10,6 @@ __all__ = [
     "EncryptionSettings",
     "KeycloakSettings",
     "RedisSettings",
+    "SimpleBrokerSettings",
     "TlsSettings",
 ]

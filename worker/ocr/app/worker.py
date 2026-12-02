@@ -1,13 +1,16 @@
 """Maboulangerie OCR worker entry point.
 
-Minimal Celery application kept intentionally small: it only exists so the
-CI/CD pipeline (lint, tests, Docker build) has a real target to run against.
+A Celery application that simulates an OCR: a task takes an S3 key and a threshold and returns the
+boxes of each page, reporting its progress and its logs to the backend through the SDK.
 """
 
 import os
 
 from celery import Celery
-from maboulangerie_sdk.celery import attach_from_env
+from maboulangerie_sdk import TaskContext
+from maboulangerie_sdk.celery import attach_from_env, task_handler
+
+from app.ocr import INPUT_SCHEMA, OUTPUT_SCHEMA, PARAMS_SCHEMA, run_ocr
 
 app = Celery(
     "worker_ocr",
@@ -26,7 +29,27 @@ attach_from_env(
     description="Extraction de texte à partir de documents scannés ou de photos "
     "(factures, bons de livraison).",
     version=os.environ.get("WORKER_VERSION", ""),
+    # The contract of the service: what a task takes and gives back (JSON Schema).
+    input_schema=INPUT_SCHEMA,
+    params_schema=PARAMS_SCHEMA,
+    output_schema=OUTPUT_SCHEMA,
 )
+
+
+@task_handler(app)
+def ocr(task: TaskContext) -> dict:
+    """One OCR task: reads the document `input["s3_key"]` and returns the boxes of each page."""
+    s3_key = task.input["s3_key"]
+    threshold = task.params.get("threshold", 0.5)
+    task.info(f"Reading {s3_key} (threshold {threshold})")
+
+    def on_page(page: int, pages: int, kept: int) -> None:
+        task.info(f"Page {page}/{pages}: {kept} box(es) kept")
+        task.progress(page, pages, f"Page {page}/{pages}")
+
+    result = run_ocr(s3_key, threshold, on_page=on_page)
+    task.info(f"Done: {len(result['pages'])} page(s)")
+    return result
 
 
 @app.task(name="worker_ocr.ping")

@@ -17,6 +17,7 @@ dependencies = [
     "email-validator>=2.2.0",
     "fastapi-redis-sdk==0.10.0b1",
     "jsonschema>=4.26.0",
+    "celery[redis]>=5.4",
 ]
 
 [dependency-groups]

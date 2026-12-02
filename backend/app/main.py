@@ -16,7 +16,9 @@ from app.routers.auth import router as auth_router
 from app.routers.groups import router as groups_router
 from app.routers.health import router as health_router
 from app.routers.registry import router as registry_router
+from app.routers.registry_tasks import router as registry_tasks_router
 from app.routers.services import router as services_router
+from app.routers.tasks import router as tasks_router
 
 app = FastAPI(title="Maboulangerie API")
 
@@ -43,3 +45,5 @@ app.include_router(worker_keys_router, prefix="/api")
 app.include_router(health_router)
 app.include_router(registry_router, prefix="/api")
 app.include_router(services_router, prefix="/api")
+app.include_router(tasks_router, prefix="/api")
+app.include_router(registry_tasks_router, prefix="/api")

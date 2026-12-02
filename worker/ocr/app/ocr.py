@@ -2,6 +2,7 @@
 
 Takes an S3 key and a confidence threshold, and returns the boxes found on each page. The result
 is derived from the key, so the same key always gives the same pages: easy to test and to compare.
+A key containing "corrupt" fails, to try the error path.
 """
 
 import hashlib
@@ -65,6 +66,10 @@ OUTPUT_SCHEMA = {
 }
 
 
+class UnreadableDocument(Exception):
+    """The simulated OCR fails on a key containing "corrupt"."""
+
+
 def run_ocr(
     s3_key: str,
     threshold: float = 0.5,
@@ -74,6 +79,9 @@ def run_ocr(
 ) -> dict:
     """The boxes of each page whose score is at least `threshold`. `on_page(page, pages, kept)` is
     called after each page, to report progress."""
+    if "corrupt" in s3_key:
+        # Lets the failure path be tried for real: a document that cannot be read.
+        raise UnreadableDocument(f"The document cannot be read: {s3_key}")
     rng = random.Random(hashlib.sha256(s3_key.encode()).digest())
     pages = rng.randint(2, 4)
     pause = STEP_SECONDS if step_seconds is None else step_seconds

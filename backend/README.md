@@ -168,6 +168,33 @@ Un service déclare son **contrat** en JSON Schema : `input_schema` et `output_s
 
 Une clé expire par défaut au bout d'**1 h** (`expires_in_seconds` à la création : `3600` par défaut, `null` pour une clé sans expiration). L'expiration ne bloque que les **nouveaux enregistrements** (401 « This worker key has expired ») : les instances déjà enregistrées continuent leurs heartbeats. Seule la révocation coupe tout.
 
+### Tâches
+
+Une tâche est une demande faite à un service (`POST /api/services/{id}/tasks`, 202), exécutée en
+arrière-plan par ses workers. Ouvert à qui peut utiliser le service (session, clé personnelle ou clé
+de groupe) ; chacun ne voit que ses tâches, un admin plateforme peut ouvrir n'importe laquelle par id.
+
+| Méthode | Route | Rôle |
+| --- | --- | --- |
+| POST | `/api/services/{id}/tasks` | `{input, params}`, validés contre `input_schema` / `params_schema` du service (422 sinon) |
+| GET | `/api/tasks` | Mes tâches, récentes d'abord (filtres `service_id`, `status`), sans les données |
+| GET | `/api/tasks/{id}` | État, progression (0-100), `created_at` / `started_at` / `finished_at`, entrée, paramètres, sortie, erreur |
+| GET | `/api/tasks/{id}/logs` | Les logs du worker, dans l'ordre, paginés |
+
+États : `pending` (créée) → `running` (un worker l'a prise) → `succeeded` ou `failed`.
+
+Côté worker (clé de worker, limitée au service de la tâche) : `POST /api/registry/tasks/{id}/` +
+`start` (donne l'entrée et les paramètres), `progress`, `logs`, `complete` (la sortie est validée contre
+`output_schema` : sinon la tâche échoue, 422) et `fail`. Une tâche terminée est fermée (409), sauf
+pour d'ultimes logs.
+
+Le backend ne met que **l'id de la tâche** dans la queue du service (Celery, `CELERY_BROKER_URL`) :
+les données ne transitent jamais par le broker, le worker les demande au backend. Si le broker est
+injoignable, la tâche est marquée `failed` et la réponse est 503.
+
+**Chiffrement :** entrée, paramètres, sortie, message de progression, erreur et chaque ligne de log
+sont chiffrés en base (AES-256-GCM, comme les e-mails). Seuls l'état et les dates restent lisibles.
+
 ### Clés d'API des personnes et des groupes
 
 Pour appeler l'API sans session de navigateur (script, CI), en-tête `X-API-Key: mbc_…` :

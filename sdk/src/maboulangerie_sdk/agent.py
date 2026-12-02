@@ -39,6 +39,7 @@ class ServiceAgent:
         queue: str | None = None,
         description: str = "",
         input_schema: dict | None = None,
+        params_schema: dict | None = None,
         output_schema: dict | None = None,
         url: str | None = None,
         api_key: str | None = None,
@@ -59,6 +60,7 @@ class ServiceAgent:
         self.queue = queue
         self.description = description
         self.input_schema = input_schema
+        self.params_schema = params_schema
         self.output_schema = output_schema
         self.version = version
         self.info = info or {}
@@ -132,6 +134,7 @@ class ServiceAgent:
                 # The service's contract, as JSON Schema; the backend validates it and refuses a
                 # worker whose contract differs from the one already declared.
                 "input_schema": self.input_schema,
+                "params_schema": self.params_schema,
                 "output_schema": self.output_schema,
                 # Only set once the backend gave one: lets it take the same instance back.
                 "instance_id": self.instance_id,

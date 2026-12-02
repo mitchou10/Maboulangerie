@@ -48,6 +48,7 @@ class Service(UUIDMixin, TimestampMixin, Base):
     queue: Mapped[str | None] = mapped_column(String, nullable=True)
     # What the service takes and gives back, as JSON Schema documents (NULL = not declared yet).
     input_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    params_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     output_schema: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 

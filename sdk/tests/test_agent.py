@@ -89,6 +89,7 @@ def test_the_first_tick_registers_the_service_and_receives_an_instance_id(
                 "queue": "ocr",
                 "description": "Texte",
                 "input_schema": {"type": "object"},
+                "params_schema": None,
                 "output_schema": None,
                 "instance_id": None,
                 "version": "1.2.3",

@@ -60,6 +60,7 @@ def _to_read(row) -> ServiceRead:
         description=service.description,
         queue=service.queue,
         input_schema=service.input_schema,
+        params_schema=service.params_schema,
         output_schema=service.output_schema,
         alive_instances=row.alive,
         silent_instances=silent_of(row),
@@ -94,6 +95,7 @@ async def create_service(payload: ServiceCreate, db: DbSession) -> ServiceRead:
         description=payload.description,
         queue=queue,
         input_schema=payload.input_schema,
+        params_schema=payload.params_schema,
         output_schema=payload.output_schema,
     )
     db.add(service)
@@ -132,6 +134,8 @@ async def update_service(service_id: UUID, payload: ServiceUpdate, db: DbSession
     # An explicit null removes a schema; leaving the field out keeps it.
     if "input_schema" in sent:
         service.input_schema = payload.input_schema
+    if "params_schema" in sent:
+        service.params_schema = payload.params_schema
     if "output_schema" in sent:
         service.output_schema = payload.output_schema
     await db.commit()

@@ -35,7 +35,7 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 def _check_contract(service: Service, payload: RegisterRequest) -> None:
     """A worker may declare the contract of a service that has none, never replace one that is set
     (an admin removes it first): workers of one service must agree on what it takes and gives."""
-    for field in ("input_schema", "output_schema"):
+    for field in ("input_schema", "params_schema", "output_schema"):
         declared, current = getattr(payload, field), getattr(service, field)
         if declared is not None and current is not None and declared != current:
             raise HTTPException(
@@ -70,6 +70,7 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
                 description=payload.description,
                 queue=queue,
                 input_schema=payload.input_schema,
+                params_schema=payload.params_schema,
                 output_schema=payload.output_schema,
             )
         )
@@ -84,6 +85,7 @@ async def _get_or_create_service(payload: RegisterRequest, db: AsyncSession) -> 
     else:
         service.queue = service.queue or queue
         service.input_schema = service.input_schema or payload.input_schema
+        service.params_schema = service.params_schema or payload.params_schema
         service.output_schema = service.output_schema or payload.output_schema
         if not service.description and payload.description:
             # Never overwrite a description an admin wrote: only fill an empty one.

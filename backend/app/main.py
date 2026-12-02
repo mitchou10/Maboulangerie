@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import KeycloakSettings
 from app.routers.auth import router as auth_router
 from app.routers.health import router as health_router
+from app.routers.services import router as services_router
 
 app = FastAPI(title="Maboulangerie API")
 
@@ -27,3 +28,4 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/auth")
 app.include_router(health_router)
+app.include_router(services_router, prefix="/api")

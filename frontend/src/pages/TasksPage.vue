@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PaginationBar from "@/components/PaginationBar.vue";
 import TaskCardGrid from "@/components/TaskCardGrid.vue";
 import TaskModal from "@/components/TaskModal.vue";
+import TasksNav from "@/components/TasksNav.vue";
 import { PAGE_SIZE } from "@/composables/useGroups";
 import { type TaskStatus, isActive, useTasks } from "@/composables/useTasks";
 
@@ -51,6 +52,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 <template>
   <div class="fr-container fr-my-4w">
     <h1>Tâches</h1>
+    <TasksNav />
 
     <div class="tasks-page__filters">
       <DsfrSelect v-model="status" label="État" :options="statusOptions" />

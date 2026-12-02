@@ -13,6 +13,8 @@ ALIVE_TTL_SECONDS = 3 * HEARTBEAT_INTERVAL_SECONDS
 FORGET_AFTER = timedelta(minutes=15)
 
 KEY_PREFIX = "mbk_"
+# Keys a person or a group uses to call the API (see app.core.client_keys).
+CLIENT_KEY_PREFIX = "mbc_"
 # Only refresh `last_used_at` this often: a heartbeat every 30s must not write twice per beat.
 LAST_USED_REFRESH = timedelta(minutes=1)
 
@@ -29,10 +31,10 @@ def forget_cutoff() -> datetime:
     return now() - FORGET_AFTER
 
 
-def generate_api_key() -> tuple[str, str, str]:
-    """Returns (key, prefix, hash). The key is only ever shown once."""
-    key = f"{KEY_PREFIX}{secrets.token_urlsafe(32)}"
-    return key, key[: len(KEY_PREFIX) + 6], hash_api_key(key)
+def generate_api_key(prefix: str = KEY_PREFIX) -> tuple[str, str, str]:
+    """Returns (key, display prefix, hash). The key is only ever shown once."""
+    key = f"{prefix}{secrets.token_urlsafe(32)}"
+    return key, key[: len(prefix) + 6], hash_api_key(key)
 
 
 def hash_api_key(key: str) -> str:

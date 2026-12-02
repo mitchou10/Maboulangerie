@@ -19,3 +19,22 @@ def test_with_configuration_an_agent_is_returned(monkeypatch: pytest.MonkeyPatch
 
     assert agent is not None
     assert (agent.service, agent.version) == ("OCR", "9")
+
+
+def test_the_queue_defaults_to_the_workers_default_queue(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MABOULANGERIE_URL", "http://backend")
+    monkeypatch.setenv("MABOULANGERIE_API_KEY", "mbk_x")
+    monkeypatch.delenv("MABOULANGERIE_QUEUE", raising=False)
+
+    default = attach_from_env(Celery("t"), service="OCR")
+    explicit = attach_from_env(Celery("t"), service="OCR", queue="ocr")
+
+    assert (default.queue, explicit.queue) == ("celery", "ocr")
+
+
+def test_the_queue_can_come_from_the_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MABOULANGERIE_URL", "http://backend")
+    monkeypatch.setenv("MABOULANGERIE_API_KEY", "mbk_x")
+    monkeypatch.setenv("MABOULANGERIE_QUEUE", "from-env")
+
+    assert attach_from_env(Celery("t"), service="OCR").queue == "from-env"

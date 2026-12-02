@@ -1,13 +1,18 @@
 import os
 from dataclasses import dataclass
+from typing import Annotated
 
-from fastapi import HTTPException, Request, Security, status
+from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import KeycloakSettings
+from app.core.client_keys import context_from_client_key
+from app.core.registry import CLIENT_KEY_PREFIX
 from app.core.security.claims import decode_access_token, extract_identity
 from app.core.security.keycloak_client import keycloak_openid, session_store
+from app.db import get_db
 
 
 @dataclass
@@ -19,6 +24,10 @@ class RequestContext:
     first_name: str = ""
     last_name: str = ""
     email_verified: bool = False
+    # Set when the caller is a group's service account (an API key of that group).
+    group_id: str | None = None
+    # True when authenticated with an API key: such a caller can't manage keys.
+    via_api_key: bool = False
 
 
 class KeycloakToken:
@@ -98,7 +107,11 @@ _bearer_security = Security(bearer_scheme)
 
 async def get_current_user(
     request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
     _credentials: HTTPAuthorizationCredentials | None = _bearer_security,
 ) -> RequestContext:
+    api_key = request.headers.get("X-API-Key", "")
+    if api_key.startswith(CLIENT_KEY_PREFIX):
+        return await context_from_client_key(db, api_key)
     # The verification calls Keycloak in a blocking way: kept out of the event loop.
     return await run_in_threadpool(TokenVerifier, request)

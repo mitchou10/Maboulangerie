@@ -1,8 +1,9 @@
 from .base import Base
 from .group import Group, GroupRole, UserGroup
-from .service import GroupService, Service, ServiceInstance, WorkerKey
+from .service import ApiKey, GroupService, Service, ServiceInstance, WorkerKey
 
 __all__ = [
+    "ApiKey",
     "Base",
     "Group",
     "GroupRole",

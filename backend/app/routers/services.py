@@ -1,6 +1,7 @@
 """Services: the public catalogue (landing page) and the ones the caller may use."""
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -45,7 +46,7 @@ async def list_my_services(
 ) -> Page[MyServiceRead]:
     stmt = (
         service_stats_statement()
-        .where(ServiceModel.id.in_(accessible_service_ids(user.email)))
+        .where(ServiceModel.id.in_(accessible_service_ids(user)))
         .order_by(ServiceModel.name, ServiceModel.id)
     )
     rows, total = await paginate(db, stmt, page)
@@ -53,16 +54,19 @@ async def list_my_services(
     # Which of the caller's groups give access to each service of this page.
     group_names: dict = {row.Service.id: [] for row in rows}
     if rows:
-        links = await db.execute(
+        links_stmt = (
             select(GroupService.service_id, Group.name)
             .join(Group, Group.id == GroupService.group_id)
-            .join(UserGroup, UserGroup.group_id == Group.id)
-            .where(
-                GroupService.service_id.in_(group_names),
-                UserGroup.email_index == email_index(user.email),
-            )
+            .where(GroupService.service_id.in_(group_names))
             .order_by(Group.name)
         )
+        if user.group_id:
+            links_stmt = links_stmt.where(Group.id == UUID(user.group_id))
+        else:
+            links_stmt = links_stmt.join(UserGroup, UserGroup.group_id == Group.id).where(
+                UserGroup.email_index == email_index(user.email)
+            )
+        links = await db.execute(links_stmt)
         for service_id, name in links.all():
             group_names[service_id].append(name)
 

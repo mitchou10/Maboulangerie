@@ -51,6 +51,11 @@ function onInstancesRefreshed() {
   >
     <template v-if="service">
       <p v-if="service.description" class="fr-text-mention--grey">{{ service.description }}</p>
+      <p class="fr-text--sm fr-mb-2w">
+        Queue :
+        <code v-if="service.queue">{{ service.queue }}</code>
+        <span v-else class="fr-text-mention--grey">pas encore déclarée par un worker</span>
+      </p>
 
       <section class="fr-mb-3w">
         <h2 class="fr-h6">État</h2>

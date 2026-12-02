@@ -162,7 +162,25 @@ faire. Les instances muettes sont purgées à l'enregistrement suivant du même 
 | POST | `/api/registry/heartbeat` | Worker : `{instance_id}` ; 404 si l'instance est inconnue (le SDK se réenregistre) |
 | DELETE | `/api/registry/instances/{instance_id}` | Worker : arrêt propre |
 
+Un worker déclare aussi la **queue** qu'il consomme (`queue`, obligatoire à l'enregistrement). Une queue n'appartient qu'à **un seul service** : 409 si un autre service la déclare déjà, et un service garde la queue déclarée la première fois (409 s'il en annonce une autre). Ainsi tous les workers d'un service partagent sa queue et deux services ne se volent pas leurs tâches.
+
 Une clé expire par défaut au bout d'**1 h** (`expires_in_seconds` à la création : `3600` par défaut, `null` pour une clé sans expiration). L'expiration ne bloque que les **nouveaux enregistrements** (401 « This worker key has expired ») : les instances déjà enregistrées continuent leurs heartbeats. Seule la révocation coupe tout.
+
+### Clés d'API des personnes et des groupes
+
+Pour appeler l'API sans session de navigateur (script, CI), en-tête `X-API-Key: mbc_…` :
+
+| Méthode | Route | Qui |
+| --- | --- | --- |
+| POST / GET | `/api/me/api-keys` | Chacun gère ses clés personnelles |
+| DELETE | `/api/me/api-keys/{id}` | Révoquer l'une des siennes |
+| POST / GET | `/api/groups/{id}/api-keys` | Admin du groupe (ou admin plateforme) : clés du compte de service du groupe |
+| DELETE | `/api/groups/{id}/api-keys/{key_id}` | Révoquer |
+
+- Une clé **personnelle** agit comme son propriétaire (services de ses groupes, ses quotas) mais jamais comme admin plateforme.
+- Une clé **de groupe** n'a pas d'identité : elle atteint les services du groupe et consomme son quota.
+- La clé complète n'est renvoyée qu'à la création ; seul son hash SHA-256 est stocké, elle n'est donc pas récupérable. Elle expire par défaut après 30 jours (`expires_in_seconds`, `null` = jamais) ; contrairement aux clés de worker, une clé expirée est refusée partout.
+- Une clé ne peut pas créer ni révoquer de clés (403) : la gestion passe par la session.
 
 Côté worker, voir le [SDK](../sdk/README.md).
 

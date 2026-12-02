@@ -33,9 +33,9 @@ def _auth(key: dict) -> dict[str, str]:
 async def _register(
     client: httpx.AsyncClient, key: dict, service: str, **extra: object
 ) -> httpx.Response:
-    return await client.post(
-        "/api/registry/register", json={"service": service, **extra}, headers=_auth(key)
-    )
+    # Each service gets its own queue unless the test names one: a queue has a single owner.
+    body = {"service": service, "queue": f"q-{service}", **extra}
+    return await client.post("/api/registry/register", json=body, headers=_auth(key))
 
 
 async def _find(client: httpx.AsyncClient, name: str) -> dict:
@@ -427,3 +427,82 @@ async def test_the_public_catalogue_lists_registered_services(client: httpx.Asyn
 
     assert response.status_code == 200
     assert {"name": name, "description": "d"} in response.json()
+
+
+# --- queues -----------------------------------------------------------------------------------
+
+
+async def test_the_first_registration_declares_the_queue_of_the_service(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    name = _name()
+    assert (await _register(client, key, name, queue="ocr-queue")).status_code == 200
+    assert (await _find(client, name))["queue"] == "ocr-queue"
+
+
+async def test_registering_requires_a_queue(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    response = await client.post(
+        "/api/registry/register", json={"service": _name()}, headers=_auth(key)
+    )
+    assert response.status_code == 422
+
+
+async def test_workers_of_the_same_service_share_its_queue(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name, queue = _name(), f"q-{uuid.uuid4()}"
+    first = await _register(client, key, name, queue=queue)
+    second = await _register(client, key, name, queue=queue.upper())
+    assert (first.status_code, second.status_code) == (200, 200)
+
+
+async def test_a_queue_cannot_belong_to_two_services(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    queue = f"q-{uuid.uuid4()}"
+    owner, intruder = _name(), _name()
+    await _register(client, key, owner, queue=queue)
+
+    response = await _register(client, key, intruder, queue=queue)
+    assert response.status_code == 409
+    assert owner in response.json()["detail"]
+    # The refused service was not created.
+    sign_in_as(ADMIN, is_admin=True)
+    page = (await client.get("/api/admin/services", params={"limit": 100})).json()
+    names = [s["name"] for s in page["items"]]
+    assert owner in names
+    assert intruder not in names
+
+
+async def test_a_service_keeps_the_queue_it_declared(client: httpx.AsyncClient) -> None:
+    key = await _key(client)
+    name = _name()
+    await _register(client, key, name, queue="first")
+    response = await _register(client, key, name, queue=f"other-{uuid.uuid4()}")
+    assert response.status_code == 409
+    assert (await _find(client, name))["queue"] == "first"
+
+
+async def test_a_service_created_without_a_queue_takes_the_first_one_declared(
+    client: httpx.AsyncClient,
+) -> None:
+    key = await _key(client)
+    name = _name()
+    sign_in_as(ADMIN, is_admin=True)
+    await client.post("/api/admin/services", json={"name": name})
+    assert (await _find(client, name))["queue"] is None
+
+    await _register(client, key, name, queue="declared")
+    assert (await _find(client, name))["queue"] == "declared"
+
+
+async def test_an_admin_can_create_a_service_with_a_queue_but_not_a_taken_one(
+    client: httpx.AsyncClient,
+) -> None:
+    sign_in_as(ADMIN, is_admin=True)
+    queue = f"q-{uuid.uuid4()}"
+    created = await client.post("/api/admin/services", json={"name": _name(), "queue": queue})
+    assert created.status_code == 201
+    assert created.json()["queue"] == queue
+    taken = await client.post("/api/admin/services", json={"name": _name(), "queue": queue})
+    assert taken.status_code == 409

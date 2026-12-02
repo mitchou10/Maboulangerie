@@ -11,6 +11,7 @@ from redis_fastapi import FastAPIRedis
 from app.config import KeycloakSettings
 from app.routers.admin_services import keys_router as worker_keys_router
 from app.routers.admin_services import router as admin_services_router
+from app.routers.api_keys import router as api_keys_router
 from app.routers.auth import router as auth_router
 from app.routers.groups import router as groups_router
 from app.routers.health import router as health_router
@@ -36,6 +37,7 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/auth")
 app.include_router(groups_router, prefix="/api")
+app.include_router(api_keys_router, prefix="/api")
 app.include_router(admin_services_router, prefix="/api")
 app.include_router(worker_keys_router, prefix="/api")
 app.include_router(health_router)

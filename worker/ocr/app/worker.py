@@ -22,10 +22,10 @@ app = Celery(
 attach_from_env(
     app,
     service="OCR",
+    queue="celery",
     description="Extraction de texte à partir de documents scannés ou de photos "
     "(factures, bons de livraison).",
     version=os.environ.get("WORKER_VERSION", ""),
-    info={"queues": ["celery"]},
 )
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.3.0...frontend-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **frontend:** show the type of a service ([e0bbab9](https://github.com/mitchou10/Maboulangerie/commit/e0bbab9d19c4c62f96be17495014403c99922d66))
+
 ## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.2.0...frontend-v0.3.0) (2026-12-02)
 
 

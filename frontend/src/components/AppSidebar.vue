@@ -63,7 +63,7 @@ function initials(name: string): string {
         <VIcon name="ri-server-line" aria-hidden="true" />
         <span>Services</span>
       </RouterLink>
-      <RouterLink to="/taches" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/taches/tableau-de-bord" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <VIcon name="ri-list-check-2" aria-hidden="true" />
         <span>Tâches</span>
       </RouterLink>

@@ -1,0 +1,122 @@
+import { apiFetch } from "@/utils/api";
+import type { Task, TaskStatus } from "@/composables/useTasks";
+
+// Le tableau de bord des tâches : voir GET /api/tasks/stats (backend/app/routers/tasks.py). Les
+// chiffres ne révèlent rien de ce qu'une tâche contient.
+
+export interface TaskDay {
+  // YYYY-MM-DD (UTC).
+  day: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+}
+
+export interface ServiceTaskStats {
+  serviceId: string;
+  serviceName: string;
+  total: number;
+  succeeded: number;
+  running: number;
+  failed: number;
+  averageDurationSeconds: number | null;
+  p95DurationSeconds: number | null;
+}
+
+// Comment une tâche d'un service a été utilisée : combien de fois, en combien de temps, avec combien
+// d'erreurs.
+export interface TaskKindStats {
+  serviceId: string;
+  serviceName: string;
+  taskName: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+  inProgress: number;
+  // failed / (terminées) ; null tant qu'aucune n'est terminée.
+  errorRate: number | null;
+  averageDurationSeconds: number | null;
+  p95DurationSeconds: number | null;
+  maxDurationSeconds: number | null;
+  lastUsedAt: string;
+}
+
+export interface TaskStats {
+  days: number;
+  total: number;
+  byStatus: Record<TaskStatus, number>;
+  // Parmi les tâches terminées ; null tant qu'aucune ne l'est.
+  successRate: number | null;
+  averageDurationSeconds: number | null;
+  p95DurationSeconds: number | null;
+  timeline: TaskDay[];
+  services: ServiceTaskStats[];
+  tasks: TaskKindStats[];
+  recentFailures: Task[];
+}
+
+type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export function mapTaskSummary(raw: Raw): Task {
+  return {
+    id: raw.id,
+    serviceId: raw.service_id,
+    serviceName: raw.service_name,
+    taskName: raw.task_name,
+    status: raw.status,
+    progress: raw.progress,
+    progressMessage: raw.progress_message,
+    error: raw.error,
+    createdAt: raw.created_at,
+    startedAt: raw.started_at,
+    finishedAt: raw.finished_at,
+  };
+}
+
+// `scope` « all » : toutes les tâches de la plateforme (admin) ; « mine » : les siennes.
+export async function fetchTaskStats(days: number, scope: "mine" | "all"): Promise<TaskStats> {
+  const raw = await apiFetch<Raw>(`/api/tasks/stats?days=${days}&scope=${scope}`);
+  return {
+    days: raw.days,
+    total: raw.total,
+    byStatus: raw.by_status,
+    successRate: raw.success_rate,
+    averageDurationSeconds: raw.average_duration_seconds,
+    p95DurationSeconds: raw.p95_duration_seconds,
+    timeline: raw.timeline,
+    services: raw.services.map((s: Raw) => ({
+      serviceId: s.service_id,
+      serviceName: s.service_name,
+      total: s.total,
+      succeeded: s.succeeded,
+      running: s.running,
+      failed: s.failed,
+      averageDurationSeconds: s.average_duration_seconds,
+      p95DurationSeconds: s.p95_duration_seconds,
+    })),
+    tasks: raw.tasks.map((t: Raw) => ({
+      serviceId: t.service_id,
+      serviceName: t.service_name,
+      taskName: t.task_name,
+      total: t.total,
+      succeeded: t.succeeded,
+      failed: t.failed,
+      inProgress: t.in_progress,
+      errorRate: t.error_rate,
+      averageDurationSeconds: t.average_duration_seconds,
+      p95DurationSeconds: t.p95_duration_seconds,
+      maxDurationSeconds: t.max_duration_seconds,
+      lastUsedAt: t.last_used_at,
+    })),
+    recentFailures: raw.recent_failures.map(mapTaskSummary),
+  };
+}
+
+// « 850 ms », « 4,2 s », « 3 min 05 s » ; « — » quand il n'y a rien à mesurer.
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) return "—";
+  if (seconds < 1) return `${Math.round(seconds * 1000)} ms`;
+  if (seconds < 60) return `${seconds.toFixed(1).replace(".", ",")} s`;
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes} min ${String(Math.round(seconds % 60)).padStart(2, "0")} s`;
+}

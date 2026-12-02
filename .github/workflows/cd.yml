@@ -143,6 +143,9 @@ jobs:
     permissions:
       contents: read
       security-events: write
+      # The reusable workflow posts/updates a PR comment unconditionally, even outside a pull
+      # request: without this, the whole workflow run fails at startup (not just this job).
+      pull-requests: write
       packages: read
     strategy:
       fail-fast: false

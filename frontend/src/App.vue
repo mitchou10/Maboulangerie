@@ -15,32 +15,45 @@ onMounted(checkBackendStatus);
 </script>
 
 <template>
-  <DsfrHeader service-title="Maboulangerie" />
-  <div class="app-body">
-    <AppSidebar v-if="!loading && isAuthenticated" />
-    <main class="app-body__content">
-      <RouterView />
-    </main>
+  <div class="app-shell">
+    <DsfrHeader service-title="Maboulangerie" />
+    <div class="app-body">
+      <AppSidebar v-if="!loading && isAuthenticated" />
+      <main class="app-body__content">
+        <RouterView />
+      </main>
+    </div>
+    <!-- ecosystem-links="[]" : liens de démo vers d'autres sites gouv, sans rapport avec
+         Maboulangerie - les mentions obligatoires (accessibilité, légal...) restent. -->
+    <DsfrFooter :ecosystem-links="[]">
+      <template #description>
+        <span class="version-status">
+          Maboulangerie v{{ appVersion }} · API v{{ backendVersion ?? "?" }}
+          <span
+            v-if="checked"
+            class="status-dot"
+            :class="healthy ? 'status-dot--success' : 'status-dot--error'"
+            :title="healthy ? 'Backend opérationnel' : 'Backend indisponible'"
+          />
+        </span>
+      </template>
+    </DsfrFooter>
   </div>
-  <DsfrFooter>
-    <template #description>
-      <span class="version-status">
-        Maboulangerie v{{ appVersion }} · API v{{ backendVersion ?? "?" }}
-        <span
-          v-if="checked"
-          class="status-dot"
-          :class="healthy ? 'status-dot--success' : 'status-dot--error'"
-          :title="healthy ? 'Backend opérationnel' : 'Backend indisponible'"
-        />
-      </span>
-    </template>
-  </DsfrFooter>
 </template>
 
 <style scoped>
+/* Pied de page toujours ancré en bas de l'écran (jamais juste après un contenu court) : sans
+   cette hauteur minimale, changer de page faisait visuellement "remonter" le footer. */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 .app-body {
   display: flex;
   align-items: stretch;
+  flex: 1;
 }
 
 .app-body__content {

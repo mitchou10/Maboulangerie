@@ -1,0 +1,26 @@
+apiVersion: v2
+name: maboulangerie
+type: application
+version: 0.1.0
+appVersion: "0.0.0"
+description: A Helm chart to deploy maboulangerie (frontend, backend and the OCR worker).
+# Floor set by the core APIs the chart renders (autoscaling/v2, policy/v1). The Gateway API
+# resources additionally need the gateway.networking.k8s.io CRDs installed in the cluster.
+kubeVersion: ">=1.25.0-0"
+deprecated: false
+annotations: {}
+keywords: []
+dependencies:
+  - name: redis
+    alias: redis
+    version: 0.27.9
+    repository: oci://registry-1.docker.io/cloudpirates
+    condition: redis.enabled
+  - name: cluster
+    alias: cnpg
+    version: 0.8.1
+    repository: https://cloudnative-pg.github.io/charts
+    condition: cnpg.enabled
+sources:
+  - https://github.com/mitchou10/Maboulangerie
+maintainers: []

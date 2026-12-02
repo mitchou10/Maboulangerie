@@ -1,6 +1,11 @@
 <script setup lang="ts">
-// Placeholder page: only exists so the CI/CD pipeline (typecheck, tests, Docker build) has a
-// real target to run against.
+import { onMounted } from "vue";
+
+import { useAuth } from "@/composables/useAuth";
+
+const { isAuthenticated, userName, loading, fetchProfile, login, logout } = useAuth();
+
+onMounted(fetchProfile);
 </script>
 
 <template>
@@ -8,6 +13,12 @@
   <main class="fr-container fr-my-4w">
     <h1>Maboulangerie</h1>
     <p>Application de gestion de boulangerie.</p>
+
+    <template v-if="!loading">
+      <p v-if="isAuthenticated">Connecté(e) en tant que {{ userName }}.</p>
+      <DsfrButton v-if="isAuthenticated" label="Se déconnecter" secondary @click="logout" />
+      <DsfrButton v-else label="Se connecter" @click="login" />
+    </template>
   </main>
   <DsfrFooter />
 </template>

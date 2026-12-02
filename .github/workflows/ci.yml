@@ -121,6 +121,8 @@ jobs:
     permissions:
       pull-requests: read
       contents: read
+    with:
+      CONFIG_FILE: .github/commitlint.config.mjs
 
   lint:
     uses: ./.github/workflows/lint.yml

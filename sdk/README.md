@@ -1,0 +1,69 @@
+# maboulangerie-sdk
+
+À installer dans un worker Maboulangerie : il enregistre l'instance auprès du backend, puis
+envoie un heartbeat toutes les 30 s. Le backend en déduit si le service est en bonne santé.
+
+## Utilisation
+
+1. Dans l'administration, créer une **clé de worker** (affichée une seule fois). Elle peut être
+   limitée à un nom de service (ex. `OCR`), ou valoir pour n'importe lequel.
+2. Dans l'environnement du worker :
+
+   ```
+   MABOULANGERIE_URL=https://maboulangerie.example.com
+   MABOULANGERIE_API_KEY=mbk_...
+   MABOULANGERIE_SERVICE=OCR       # ou service="OCR" dans le code
+   ```
+
+3. Avec Celery (`pip install "maboulangerie-sdk[celery]"`) :
+
+   ```python
+   from celery import Celery
+   from maboulangerie_sdk.celery import attach_from_env
+
+   app = Celery("worker_ocr", ...)
+   attach_from_env(
+       app,
+       service="OCR",
+       description="Extraction de texte à partir de documents scannés.",
+       version="1.0.0",
+       info={"queues": ["ocr"]},
+   )
+   ```
+
+   L'agent démarre quand le worker est prêt et se désinscrit à l'arrêt. Sans `MABOULANGERIE_URL` ni
+   `MABOULANGERIE_API_KEY`, il ne fait rien : le worker tourne seul (développement, tests).
+
+Hors Celery :
+
+```python
+from maboulangerie_sdk import ServiceAgent
+
+agent = ServiceAgent(service="OCR", version="1.0.0")  # URL et clé via l'environnement
+agent.start()  # enregistre l'instance et lance le heartbeat (thread)
+print(agent.instance_id)
+...
+agent.stop()  # arrête le heartbeat et retire l'instance
+```
+
+## Comportement
+
+- **Le service se crée à l'enregistrement.** Si le backend ne le connaît pas, il le crée avec le nom
+  (et la description) fournis ; personne n'a à le déclarer avant. Il ne réécrit jamais une
+  description déjà renseignée.
+- **Le backend donne l'identifiant de l'instance** (`agent.instance_id`). Si le backend l'a oubliée
+  (404 au heartbeat), l'agent se réenregistre en redemandant le même identifiant.
+- **Le nombre d'instances n'est défini nulle part** : c'est celui des instances enregistrées. Une
+  instance est vivante tant que son dernier heartbeat a moins de 90 s ; muette au-delà, puis
+  oubliée au bout de 15 min. Le service est `healthy` si toutes les instances connues répondent,
+  `degraded` si certaines sont muettes, `down` si aucune ne répond.
+- L'agent **ne lève jamais d'exception** dans le worker : backend injoignable, clé refusée ou 5xx
+  sont journalisés (logger `maboulangerie_sdk`) et retentés au battement suivant.
+- Le SDK **ne crée pas d'instances** : c'est à docker compose, Kubernetes ou un autoscaler.
+
+## Développement
+
+```bash
+uv sync --group dev
+uv run pytest
+```

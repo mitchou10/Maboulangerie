@@ -152,13 +152,14 @@ function onInstancesRefreshed() {
             <TaskDetail :task="openedTask" />
           </template>
           <template v-else>
+            <ServiceContract class="fr-mb-3w" :tasks="service.tasks" :service-id="service.id" />
+            <h2 class="fr-h6">Exécutions</h2>
             <ServiceTasksPanel
               :key="`tasks-${service.id}`"
               :service-id="service.id"
               :task-names="service.tasks.map((t) => t.name)"
               @select="openedTask = $event"
             />
-            <ServiceContract class="fr-mb-3w" :tasks="service.tasks" />
           </template>
         </template>
 

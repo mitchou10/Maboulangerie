@@ -3,8 +3,9 @@
 FROM node:25-alpine AS build
 WORKDIR /app
 # Node 25+ no longer bundles corepack; installing it from npm keeps this Dockerfile working
-# whichever Node version it is bumped to (this also still works on Node 22).
-RUN npm install -g corepack && corepack enable
+# whichever Node version it is bumped to (this also still works on Node 22). --force: npm refuses
+# to overwrite the yarn/yarnpkg shims the base image already ships.
+RUN npm install -g corepack --force && corepack enable
 COPY package.json pnpm-lock.yaml* .dsfr.yml ./
 RUN pnpm install --frozen-lockfile
 COPY . .

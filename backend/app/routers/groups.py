@@ -10,7 +10,8 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,8 +19,10 @@ from app.core.crypto import decrypt, email_index, encrypt
 from app.core.pagination import Page, PaginationDep, paginate
 from app.core.rate_limit import enforce_group_rate_limits
 from app.core.security.factory import RequestContext, get_current_user
+from app.core.service_stats import service_stats_statement, status_of
 from app.db import get_db
 from app.models.group import Group, GroupRole, UserGroup
+from app.models.service import GroupService, Service
 from app.schemas.groups import (
     GroupCreate,
     GroupRead,
@@ -28,6 +31,7 @@ from app.schemas.groups import (
     MyGroupRead,
     RateLimitUpdate,
 )
+from app.schemas.services import ServiceAccessRead
 
 router = APIRouter(
     prefix="/groups", tags=["Groups"], dependencies=[Depends(enforce_group_rate_limits)]
@@ -51,6 +55,19 @@ async def _require_group_manager(group_id: UUID, user: RequestContext, db: Async
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only a platform admin or this group's own admin can manage its members",
+        )
+
+
+async def _require_group_member(group_id: UUID, user: RequestContext, db: AsyncSession) -> None:
+    """Platform admin, or any member of this specific group."""
+    if user.is_admin:
+        return
+    stmt = select(UserGroup.id).where(
+        UserGroup.group_id == group_id, UserGroup.email_index == email_index(user.email)
+    )
+    if (await db.execute(stmt)).scalar_one_or_none() is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only a member of this group can see this"
         )
 
 
@@ -225,3 +242,66 @@ async def set_member_rate_limit(
     await db.commit()
     await db.refresh(member)
     return _member_read(member, decrypt(member.email))
+
+
+@router.get("/{group_id}/services", response_model=Page[ServiceAccessRead])
+async def list_group_services(
+    group_id: UUID, user: CurrentUser, db: DbSession, page: PaginationDep
+) -> Page[ServiceAccessRead]:
+    """The services the members of this group may use."""
+    await _get_group_or_404(group_id, db)
+    await _require_group_member(group_id, user, db)
+    stmt = (
+        service_stats_statement()
+        .join(GroupService, GroupService.service_id == Service.id)
+        .where(GroupService.group_id == group_id)
+        .order_by(Service.name, Service.id)
+    )
+    rows, total = await paginate(db, stmt, page)
+    items = [
+        ServiceAccessRead(
+            id=row.Service.id,
+            name=row.Service.name,
+            description=row.Service.description,
+            status=status_of(row),
+        )
+        for row in rows
+    ]
+    return Page(items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+def _require_platform_admin(user: RequestContext) -> None:
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only a platform admin can link a group to a service",
+        )
+
+
+@router.put("/{group_id}/services/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def grant_service(group_id: UUID, service_id: UUID, user: CurrentUser, db: DbSession) -> None:
+    """Gives the group's members access to the service. Idempotent."""
+    _require_platform_admin(user)
+    await _get_group_or_404(group_id, db)
+    if await db.get(Service, service_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found")
+    await db.execute(
+        insert(GroupService)
+        .values(group_id=group_id, service_id=service_id)
+        .on_conflict_do_nothing(constraint="ux_group_services")
+    )
+    await db.commit()
+
+
+@router.delete("/{group_id}/services/{service_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_service(
+    group_id: UUID, service_id: UUID, user: CurrentUser, db: DbSession
+) -> None:
+    _require_platform_admin(user)
+    await _get_group_or_404(group_id, db)
+    await db.execute(
+        delete(GroupService).where(
+            GroupService.group_id == group_id, GroupService.service_id == service_id
+        )
+    )
+    await db.commit()

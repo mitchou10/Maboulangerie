@@ -121,6 +121,71 @@ impérative `RateLimitBackend.hit` (voir `app/core/rate_limit.py`).
 - Appliqué aujourd'hui au routeur `/api/groups` ; pour protéger un futur endpoint, ajouter
   `dependencies=[Depends(enforce_group_rate_limits)]`.
 
+## Registre des services
+
+Quatre tables : `services` (ce qui est enregistré), `worker_keys` (les clés avec lesquelles un
+worker s'enregistre, seul leur hash SHA-256 est stocké), `service_instances` (les copies qui
+tournent, chacune avec son dernier heartbeat) et `group_services` (voir plus bas).
+
+**Un worker s'enregistre, personne ne déclare rien avant.** `POST /api/registry/register` reçoit le
+nom du service : le backend **crée le service s'il n'existe pas** (nom comparé sans tenir compte de
+la casse ; la description fournie ne remplace jamais une description déjà renseignée) et **donne son
+identifiant à l'instance**. Le nombre d'instances n'est réglé nulle part : c'est celui des
+instances enregistrées.
+
+**Clés.** Une clé de worker est créée par l'admin et affichée une seule fois. Elle peut être
+**limitée à un nom de service** (`service_name`) : elle ne permet alors d'enregistrer, de signaler
+ou de retirer que les instances de ce service. Sans limite, elle vaut pour tous.
+
+**Santé.** Une instance est vivante si son dernier heartbeat a moins de 90 s (3 battements de 30 s) ;
+muette ensuite, puis oubliée après 15 min. Rien ne la « marque » morte, c'est calculé à la lecture.
+
+| Statut | Signification |
+| --- | --- |
+| `healthy` | des instances répondent, et aucune instance connue n'est muette |
+| `degraded` | des instances répondent, mais d'autres, enregistrées, sont muettes |
+| `down` | enregistré un jour, plus aucune instance ne répond |
+| `pending` | aucun worker ne s'est encore enregistré (service créé à la main) |
+
+Le backend ne démarre aucune instance : c'est à docker compose, Kubernetes ou à un autoscaler de le
+faire. Les instances muettes sont purgées à l'enregistrement suivant du même service.
+
+| Méthode | Route | Accès |
+| --- | --- | --- |
+| GET | `/api/services` | Public : le catalogue de la page d'accueil (nom, description) |
+| POST / GET | `/api/admin/services` | Admin Keycloak : créer à la main (nom, description) / lister (paginé, avec statut) |
+| GET / PATCH / DELETE | `/api/admin/services/{id}` | Admin Keycloak (PATCH : description) |
+| GET | `/api/admin/services/{id}/instances` | Admin Keycloak : les instances connues et si elles sont vivantes |
+| POST / GET | `/api/admin/worker-keys` | Admin Keycloak : créer (clé affichée **une seule fois**, `service_name` facultatif) / lister |
+| DELETE | `/api/admin/worker-keys/{key}` | Admin Keycloak : révoquer |
+| POST | `/api/registry/register` | Worker, en-tête `X-API-Key` : `{service, description?, version?, info?}` → `instance_id` |
+| POST | `/api/registry/heartbeat` | Worker : `{instance_id}` ; 404 si l'instance est inconnue (le SDK se réenregistre) |
+| DELETE | `/api/registry/instances/{instance_id}` | Worker : arrêt propre |
+
+Une clé expire par défaut au bout d'**1 h** (`expires_in_seconds` à la création : `3600` par défaut, `null` pour une clé sans expiration). L'expiration ne bloque que les **nouveaux enregistrements** (401 « This worker key has expired ») : les instances déjà enregistrées continuent leurs heartbeats. Seule la révocation coupe tout.
+
+Côté worker, voir le [SDK](../sdk/README.md).
+
+### Accès aux services par les groupes
+
+Table `group_services` : **les membres d'un groupe peuvent utiliser les services liés à ce groupe**
+(quel que soit leur rôle dans le groupe). Le lien est géré par l'admin Keycloak uniquement, pas par
+un admin de groupe.
+
+| Méthode | Route | Accès |
+| --- | --- | --- |
+| PUT / DELETE | `/api/groups/{id}/services/{service_id}` | Admin Keycloak : lier (idempotent) / délier |
+| GET | `/api/groups/{id}/services` | Admin Keycloak ou membre du groupe |
+| GET | `/api/services/mine` | Tout utilisateur connecté : ses services, avec les groupes qui y donnent accès |
+| GET | `/api/admin/services/{id}/groups` | Admin Keycloak : les groupes ayant accès |
+
+Un membre voit si un service fonctionne (`status`), pas son dimensionnement. Un endpoint qui
+exécute un service pour un utilisateur appelle `can_use_service` (`app/core/service_access.py`) :
+vrai pour un admin Keycloak ou un membre d'un groupe lié.
+
+Une clé ne permet d'agir que sur son propre service. Les instances muettes depuis plus d'un jour
+sont purgées à l'enregistrement suivant. Côté worker, voir le [SDK](../sdk/README.md).
+
 ## Migrations
 
 ```bash

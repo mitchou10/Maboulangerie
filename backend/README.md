@@ -164,19 +164,19 @@ faire. Les instances muettes sont purgées à l'enregistrement suivant du même 
 
 Un worker déclare aussi la **queue** qu'il consomme (`queue`, obligatoire à l'enregistrement). Une queue n'appartient qu'à **un seul service** : 409 si un autre service la déclare déjà, et un service garde la queue déclarée la première fois (409 s'il en annonce une autre). Ainsi tous les workers d'un service partagent sa queue et deux services ne se volent pas leurs tâches.
 
-Un service déclare son **contrat** en JSON Schema : `input_schema` et `output_schema` (facultatifs, à l'enregistrement ou à la création du service). Le backend vérifie que ce sont de vrais JSON Schema (422 sinon). Le premier à les déclarer les fixe ; un worker qui en déclare un différent reçoit 409. `PATCH /api/admin/services/{id}` les modifie, et `null` les retire pour en déclarer un nouveau.
+Un service déclare les **tâches** qu'il exécute (`tasks` à l'enregistrement) : chacune a un nom, une description et son contrat en JSON Schema (`input_schema`, `params_schema`, `output_schema`, facultatifs). Le backend vérifie que ce sont de vrais JSON Schema (422 sinon). Le premier worker qui déclare une tâche fixe son contrat ; un worker qui en déclare un différent reçoit 409, mais peut compléter ce qui manque et ajouter d'autres tâches. `PATCH /api/admin/services/{id}/tasks/{nom}` modifie une tâche (`null` retire un schéma, pour en déclarer un nouveau) et `DELETE` l'oublie.
 
 Une clé expire par défaut au bout d'**1 h** (`expires_in_seconds` à la création : `3600` par défaut, `null` pour une clé sans expiration). L'expiration ne bloque que les **nouveaux enregistrements** (401 « This worker key has expired ») : les instances déjà enregistrées continuent leurs heartbeats. Seule la révocation coupe tout.
 
 ### Tâches
 
-Une tâche est une demande faite à un service (`POST /api/services/{id}/tasks`, 202), exécutée en
+Une tâche est une demande faite à l'une des tâches déclarées d'un service (`POST /api/services/{id}/tasks/{nom}`, 202), exécutée en
 arrière-plan par ses workers. Ouvert à qui peut utiliser le service (session, clé personnelle ou clé
 de groupe) ; chacun ne voit que ses tâches, un admin plateforme peut ouvrir n'importe laquelle par id.
 
 | Méthode | Route | Rôle |
 | --- | --- | --- |
-| POST | `/api/services/{id}/tasks` | `{input, params}`, validés contre `input_schema` / `params_schema` du service (422 sinon) |
+| POST | `/api/services/{id}/tasks/{nom}` | `{input, params}`, validés contre `input_schema` / `params_schema` de cette tâche (422 sinon) ; 404 si le service n'a pas de tâche de ce nom |
 | GET | `/api/tasks` | Mes tâches, récentes d'abord (filtres `service_id`, `status`), sans les données |
 | GET | `/api/tasks/{id}` | État, progression (0-100), `created_at` / `started_at` / `finished_at`, entrée, paramètres, sortie, erreur |
 | GET | `/api/tasks/{id}/logs` | Les logs du worker, dans l'ordre, paginés |
@@ -184,8 +184,8 @@ de groupe) ; chacun ne voit que ses tâches, un admin plateforme peut ouvrir n'i
 États : `pending` (créée) → `running` (un worker l'a prise) → `succeeded` ou `failed`.
 
 Côté worker (clé de worker, limitée au service de la tâche) : `POST /api/registry/tasks/{id}/` +
-`start` (donne l'entrée et les paramètres), `progress`, `logs`, `complete` (la sortie est validée contre
-`output_schema` : sinon la tâche échoue, 422) et `fail`. Une tâche terminée est fermée (409), sauf
+`start` (donne le nom de la tâche, l'entrée et les paramètres), `progress`, `logs`, `complete` (la sortie est validée contre
+`output_schema` de la tâche : sinon la tâche échoue, 422) et `fail`. Une tâche terminée est fermée (409), sauf
 pour d'ultimes logs.
 
 Le backend ne met que **l'id de la tâche** dans la queue du service (Celery, `CELERY_BROKER_URL`) :

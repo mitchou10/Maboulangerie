@@ -20,6 +20,7 @@ from app.core.rate_limit import enforce_group_rate_limits
 from app.core.registry import now
 from app.core.security.factory import RequestContext, get_current_user
 from app.core.service_access import can_use_service
+from app.core.service_tasks import find_definition
 from app.core.task_dispatch import Dispatcher
 from app.db import get_db
 from app.models.service import Service
@@ -57,6 +58,7 @@ def to_summary(task: Task, service_name: str) -> dict:
         "id": task.id,
         "service_id": task.service_id,
         "service_name": service_name,
+        "task_name": task.task_name,
         "status": task.status,
         "progress": task.progress,
         "progress_message": task.progress_message,
@@ -91,16 +93,20 @@ async def _visible_task(task_id: UUID, user: RequestContext, db: AsyncSession) -
 
 
 @router.post(
-    "/services/{service_id}/tasks", response_model=TaskRead, status_code=status.HTTP_202_ACCEPTED
+    "/services/{service_id}/tasks/{task_name}",
+    response_model=TaskRead,
+    status_code=status.HTTP_202_ACCEPTED,
 )
 async def create_task(
     service_id: UUID,
+    task_name: str,
     payload: TaskCreate,
     user: CurrentUser,
     db: DbSession,
     dispatcher: Dispatcher,
 ) -> TaskRead:
-    """Creates the task and hands it to the service's workers; it runs in the background."""
+    """Runs the task `task_name` of the service (one of those its workers declared), in the
+    background: creates it and hands it to the service's queue."""
     service = await db.get(Service, service_id)
     # Same answer for "doesn't exist" and "not yours": ids reveal nothing.
     if service is None or not await can_use_service(db, user, service_id):
@@ -110,11 +116,18 @@ async def create_task(
             status_code=status.HTTP_409_CONFLICT,
             detail="This service has no queue yet: no worker has registered for it",
         )
-    validate_against(service.input_schema, payload.input, "input")
-    validate_against(service.params_schema, payload.params, "params")
+    definition = await find_definition(db, service.id, task_name)
+    if definition is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"The service '{service.name}' has no task '{task_name}'",
+        )
+    validate_against(definition.input_schema, payload.input, "input")
+    validate_against(definition.params_schema, payload.params, "params")
 
     task = Task(
         service_id=service.id,
+        task_name=definition.name,
         owner_email_index=None if user.group_id else email_index(user.email),
         group_id=UUID(user.group_id) if user.group_id else None,
         input=payload.input,

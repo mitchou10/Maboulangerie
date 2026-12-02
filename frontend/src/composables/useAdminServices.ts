@@ -10,6 +10,26 @@ import { apiFetch } from "@/utils/api";
 
 export type ServiceStatus = "healthy" | "degraded" | "down" | "pending";
 
+// Une tâche d'un service : de quoi la désigner, et ce qu'elle prend et rend (JSON Schema ; null
+// tant qu'un worker ne l'a pas déclaré).
+export interface TaskDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown> | null;
+  paramsSchema: Record<string, unknown> | null;
+  outputSchema: Record<string, unknown> | null;
+}
+
+export function mapTaskDefinition(raw: Record<string, unknown>): TaskDefinition {
+  return {
+    name: raw.name as string,
+    description: raw.description as string,
+    inputSchema: raw.input_schema as Record<string, unknown> | null,
+    paramsSchema: raw.params_schema as Record<string, unknown> | null,
+    outputSchema: raw.output_schema as Record<string, unknown> | null,
+  };
+}
+
 export interface AdminService {
   id: string;
   name: string;
@@ -17,9 +37,8 @@ export interface AdminService {
   // La queue que consomment ses workers ; elle n'appartient qu'à ce service. null tant qu'aucun
   // worker n'en a déclaré.
   queue: string | null;
-  // Le contrat du service, en JSON Schema ; null tant qu'un worker ne l'a pas déclaré.
-  inputSchema: Record<string, unknown> | null;
-  outputSchema: Record<string, unknown> | null;
+  // Les tâches que ses workers ont déclarées, chacune avec son contrat en JSON Schema.
+  tasks: TaskDefinition[];
   aliveInstances: number;
   // Registered but no longer answering (not yet forgotten).
   silentInstances: number;
@@ -77,8 +96,7 @@ function mapService(raw: Raw): AdminService {
     name: raw.name as string,
     description: raw.description as string,
     queue: raw.queue as string | null,
-    inputSchema: raw.input_schema as Record<string, unknown> | null,
-    outputSchema: raw.output_schema as Record<string, unknown> | null,
+    tasks: (raw.tasks as Raw[]).map(mapTaskDefinition),
     aliveInstances: raw.alive_instances as number,
     silentInstances: raw.silent_instances as number,
     status: raw.status as ServiceStatus,

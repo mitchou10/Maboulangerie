@@ -25,9 +25,12 @@ class TaskError(Exception):
 class TaskContext:
     """What a handler receives: the data of the task, and how to report on it."""
 
-    def __init__(self, client: "TaskClient", task_id: str, input: dict, params: dict) -> None:
+    def __init__(
+        self, client: "TaskClient", task_id: str, name: str, input: dict, params: dict
+    ) -> None:
         self._client = client
         self.id = task_id
+        self.name = name
         self.input = input
         self.params = params
 
@@ -77,7 +80,7 @@ class TaskClient:
         response = self._http.post(f"{task_id}/start")
         self._raise_for(response, "take the task")
         body = response.json()
-        return TaskContext(self, task_id, body["input"], body["params"])
+        return TaskContext(self, task_id, body["name"], body["input"], body["params"])
 
     def complete(self, task_id: str, output: object) -> None:
         response = self._http.post(f"{task_id}/complete", json={"output": output})

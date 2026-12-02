@@ -1,6 +1,10 @@
 import { computed, ref } from "vue";
 
-import type { ServiceStatus } from "@/composables/useAdminServices";
+import {
+  type ServiceStatus,
+  type TaskDefinition,
+  mapTaskDefinition,
+} from "@/composables/useAdminServices";
 import { PAGE_SIZE } from "@/composables/useGroups";
 import { apiFetch } from "@/utils/api";
 
@@ -12,8 +16,7 @@ export interface MyService {
   name: string;
   description: string;
   status: ServiceStatus;
-  inputSchema: Record<string, unknown> | null;
-  outputSchema: Record<string, unknown> | null;
+  tasks: TaskDefinition[];
   // Names of the caller's groups that give access to it.
   groups: string[];
 }
@@ -34,8 +37,7 @@ export function useMyServices() {
         name: s.name as string,
         description: s.description as string,
         status: s.status as ServiceStatus,
-        inputSchema: s.input_schema as Record<string, unknown> | null,
-        outputSchema: s.output_schema as Record<string, unknown> | null,
+        tasks: (s.tasks as Record<string, unknown>[]).map(mapTaskDefinition),
         groups: s.groups as string[],
       }));
       total.value = raw.total;

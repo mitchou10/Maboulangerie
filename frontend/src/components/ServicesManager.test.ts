@@ -13,6 +13,7 @@ vi.mock("@/composables/useAdminServices", () => ({
         id: "1",
         name: "OCR",
         description: "texte",
+        tasks: [],
         aliveInstances: 2,
         silentInstances: 0,
         status: "healthy",

@@ -43,7 +43,7 @@ onMounted(() => {
                   <summary>
                     {{ service.tasks.length }} tâche{{ service.tasks.length > 1 ? "s" : "" }} (JSON Schema)
                   </summary>
-                  <ServiceContract :tasks="service.tasks" />
+                  <ServiceContract :tasks="service.tasks" :service-id="service.id" />
                 </details>
                 <div class="fr-card__start">
                   <ServiceStatusBadge :status="service.status" />

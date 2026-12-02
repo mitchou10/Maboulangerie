@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0-rc](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.2.0...frontend-v0.3.0-rc) (2026-12-02)
+
+
+### Features
+
+* **frontend:** add app shell with a sidebar and profile menu ([bfbfaa4](https://github.com/mitchou10/Maboulangerie/commit/bfbfaa4008dc49457cb125229b93bd74736b0973))
+* **frontend:** add Groupes and Administration pages ([f65d31d](https://github.com/mitchou10/Maboulangerie/commit/f65d31dc16e7883f9e3374e75416f75281e1a472))
+* **frontend:** add vue-router and a groups composable ([fe4ec00](https://github.com/mitchou10/Maboulangerie/commit/fe4ec00b6c3e156d3c91eb57ba1eeb6ce06f7865))
+* **frontend:** make administration sections routed tabs ([a0fef8e](https://github.com/mitchou10/Maboulangerie/commit/a0fef8e27e06129bfbca8f1b9081fa98c8e6979a))
+
+
+### Bug Fixes
+
+* **frontend:** pin the footer to the bottom of the viewport ([052bc93](https://github.com/mitchou10/Maboulangerie/commit/052bc93856c61001f844142a79c09c4a73758e93))
+
+
+### Code Refactoring
+
+* **frontend:** extract CreateGroupForm into its own component ([f6ca781](https://github.com/mitchou10/Maboulangerie/commit/f6ca7817f50d6d188ad644419789ade35514f69d))
+
 ## [0.2.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.1.2...frontend-v0.2.0) (2026-12-02)
 
 

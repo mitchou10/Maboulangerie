@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.3.0...backend-v0.4.0) (2026-12-02)
+
+
+### Features
+
+* **backend:** service types, celery or simple (a broker queue) ([8792e0d](https://github.com/mitchou10/Maboulangerie/commit/8792e0d0d6655e1fd93a0fcf7041c180b0d0ae8b))
+
 ## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.2.0...backend-v0.3.0) (2026-12-02)
 
 

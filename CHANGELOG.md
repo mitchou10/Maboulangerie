@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.0](https://github.com/mitchou10/Maboulangerie/compare/v0.4.1...v0.5.0) (2026-12-02)
+
+
+### Features
+
+* **backend:** service types, celery or simple (a broker queue) ([8792e0d](https://github.com/mitchou10/Maboulangerie/commit/8792e0d0d6655e1fd93a0fcf7041c180b0d0ae8b))
+* **frontend:** show the type of a service ([e0bbab9](https://github.com/mitchou10/Maboulangerie/commit/e0bbab9d19c4c62f96be17495014403c99922d66))
+* **sdk:** simple workers that consume a broker queue ([bc51014](https://github.com/mitchou10/Maboulangerie/commit/bc510141711cc1ec0e1a295972af4215efb97619))
+
 ## [0.4.1](https://github.com/mitchou10/Maboulangerie/compare/v0.4.0...v0.4.1) (2026-12-02)
 
 

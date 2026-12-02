@@ -29,7 +29,7 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 
 function goAdministration() {
   closeMenu();
-  router.push({ name: "administration" });
+  router.push({ name: "administration-groups" });
 }
 
 async function onLogout() {

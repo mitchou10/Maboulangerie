@@ -6,6 +6,7 @@ backend via a session cookie - see app/routers/auth.py and the root README.
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from redis_fastapi import FastAPIRedis
 
 from app.config import KeycloakSettings
 from app.routers.auth import router as auth_router
@@ -14,6 +15,9 @@ from app.routers.health import router as health_router
 from app.routers.services import router as services_router
 
 app = FastAPI(title="Maboulangerie API")
+
+# Async Redis pool (REDIS_URL) for the group rate limits - see app/core/rate_limit.py.
+FastAPIRedis(app).lifespan()
 
 _keycloak_settings = KeycloakSettings()
 

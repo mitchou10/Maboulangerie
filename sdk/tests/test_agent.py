@@ -88,6 +88,7 @@ def test_the_first_tick_registers_the_service_and_receives_an_instance_id(
             {
                 "service": "OCR",
                 "queue": "ocr",
+                "type": "celery",
                 "description": "Texte",
                 "tasks": [{"name": "read", "input_schema": {"type": "object"}}],
                 "instance_id": None,

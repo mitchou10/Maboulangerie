@@ -21,6 +21,11 @@ TASK_NAME = "maboulangerie.run"
 class TaskError(Exception):
     """The backend refused something about a task (unknown, already finished, off contract...)."""
 
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        # The HTTP status of the refusal: 4xx will not change by trying again, 5xx might.
+        self.status_code = status_code
+
 
 class TaskContext:
     """What a handler receives: the data of the task, and how to report on it."""
@@ -115,4 +120,6 @@ class TaskClient:
             detail = response.json().get("detail", "")
         except ValueError:
             detail = ""
-        raise TaskError(f"Could not {what}: HTTP {response.status_code} {detail}".strip())
+        raise TaskError(
+            f"Could not {what}: HTTP {response.status_code} {detail}".strip(), response.status_code
+        )

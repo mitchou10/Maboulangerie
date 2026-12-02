@@ -39,6 +39,7 @@ class ServiceAgent:
         service: str | None = None,
         queue: str | None = None,
         description: str = "",
+        type: str = "celery",
         tasks: list[dict] | Callable[[], list[dict]] | None = None,
         url: str | None = None,
         api_key: str | None = None,
@@ -58,6 +59,8 @@ class ServiceAgent:
         self.service = service
         self.queue = queue
         self.description = description
+        # How the backend hands tasks to this service: "celery" or "simple" (a broker queue).
+        self.type = type
         # The tasks this worker runs: [{"name", "description", "input_schema", "params_schema",
         # "output_schema"}]. A function is called at each registration, so tasks declared after
         # the agent was made (decorators) are included.
@@ -134,6 +137,7 @@ class ServiceAgent:
             json={
                 "service": self.service,
                 "queue": self.queue,
+                "type": self.type,
                 "description": self.description,
                 # The tasks of the service, each with its JSON Schema contract; the backend
                 # validates them and refuses a worker whose contract differs from the declared one.

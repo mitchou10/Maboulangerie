@@ -202,10 +202,14 @@ dependencies = [
 celery = [
     { name = "celery" },
 ]
+simple = [
+    { name = "kombu" },
+]
 
 [package.dev-dependencies]
 dev = [
     { name = "celery" },
+    { name = "kombu" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -214,12 +218,14 @@ dev = [
 requires-dist = [
     { name = "celery", marker = "extra == 'celery'", specifier = ">=5.4" },
     { name = "httpx", specifier = ">=0.28" },
+    { name = "kombu", marker = "extra == 'simple'", specifier = ">=5.4" },
 ]
-provides-extras = ["celery"]
+provides-extras = ["celery", "simple"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "celery", specifier = ">=5.4" },
+    { name = "kombu", specifier = ">=5.4" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
 ]

@@ -3,6 +3,7 @@ from keycloak import KeycloakOpenID
 from app.config import KeycloakSettings, TlsSettings
 from app.connectors import redis_connector
 from app.core.security.session import SessionStore
+from app.schemas.health import DependencyStatus
 
 keycloak_settings = KeycloakSettings()
 
@@ -20,3 +21,11 @@ session_store = SessionStore(
     keycloak_openid=keycloak_openid,
     ttl_seconds=keycloak_settings.SESSION_TTL_SECONDS,
 )
+
+
+def get_keycloak_health() -> DependencyStatus:
+    try:
+        keycloak_openid.well_known()
+        return DependencyStatus(name="keycloak", status="healthy")
+    except Exception as error:
+        return DependencyStatus(name="keycloak", status="unhealthy", extras={"error": str(error)})

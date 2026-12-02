@@ -36,6 +36,7 @@ const stubs = {
   },
   TaskModal: { props: ["task"], template: "<div class='modal'>{{ task ? task.id : '' }}</div>" },
   PaginationBar: true,
+  TasksNav: true,
   DsfrSelect: {
     props: ["modelValue", "options"],
     emits: ["update:modelValue"],

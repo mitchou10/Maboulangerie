@@ -32,6 +32,12 @@ export const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: "/taches/tableau-de-bord",
+      name: "tasks-dashboard",
+      component: () => import("@/pages/TasksDashboardPage.vue"),
+      meta: { requiresAuth: true },
+    },
+    {
       path: "/cles-api",
       name: "api-keys",
       component: () => import("@/pages/ApiKeysPage.vue"),

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.0-rc](https://github.com/mitchou10/Maboulangerie/compare/v0.1.2...v0.2.0-rc) (2026-12-02)
+
+
+### Features
+
+* add a public GET /api/services endpoint ([aec7989](https://github.com/mitchou10/Maboulangerie/commit/aec79895e239661bd92e68e2b5ed4374b51d8aea))
+* add docker-compose for local dev (frontend, backend, redis, keycloak) ([e99331d](https://github.com/mitchou10/Maboulangerie/commit/e99331d80e7c68fbd602bab3826783f2094dfa50))
+* add Keycloak BFF authentication to the backend ([804dac8](https://github.com/mitchou10/Maboulangerie/commit/804dac8932cf136943362436a8ab0ffc5a2eac7b))
+* expose the backend version on /health ([142e04a](https://github.com/mitchou10/Maboulangerie/commit/142e04a5e10e1fed49e65053faae0c80b8b627db))
+* show frontend/backend versions and status in the footer ([a83a827](https://github.com/mitchou10/Maboulangerie/commit/a83a827afae710ecba55bc440bd19d3dbaadb096))
+* show the service catalogue on the landing page ([313539b](https://github.com/mitchou10/Maboulangerie/commit/313539bdc43841f8529e7ee1262700d56d85e556))
+* wire the frontend to the BFF session (login/logout) ([998ede3](https://github.com/mitchou10/Maboulangerie/commit/998ede37271079ba09a5701506ce45e505f0095d))
+
+
+### Code Refactoring
+
+* move /health to its own router with a Pydantic schema ([157895f](https://github.com/mitchou10/Maboulangerie/commit/157895f6806ba44365708d0618ed6b10807b9029))
+
 ## [0.1.2](https://github.com/mitchou10/Maboulangerie/compare/v0.1.1...v0.1.2) (2026-12-02)
 
 

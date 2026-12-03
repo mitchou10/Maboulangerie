@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/worker-ocr-v0.2.0...worker-ocr-v0.3.0) (2026-12-03)
+
+
+### Features
+
+* **worker:** a real OCR with PaddleOCR models on ONNX Runtime ([eb482b5](https://github.com/mitchou10/Maboulangerie/commit/eb482b500a539841894cf536c3904d3bb0ac336a))
+
+
+### Bug Fixes
+
+* **worker:** keep the boxes of the OCR between 0 and 1 ([bc6f099](https://github.com/mitchou10/Maboulangerie/commit/bc6f09922cd33b0b6ac381adf51016220faf61de))
+
+
+### Code Refactoring
+
+* **worker:** the OCR returns the image key and its boxes ([c8ce8ad](https://github.com/mitchou10/Maboulangerie/commit/c8ce8ad44349b6171732fd149c38b8ca16d32d47))
+
 ## [0.2.0](https://github.com/mitchou10/Maboulangerie/compare/worker-ocr-v0.1.0...worker-ocr-v0.2.0) (2026-12-02)
 
 

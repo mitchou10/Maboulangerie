@@ -2176,8 +2176,9 @@ backend:
           # @section -- Backend
           tlsConfig: {}
 worker_ocr:
-  # -- Déploie le pod d'OCR « texte des régions des pages scannées (PP-OCRv5) » (OCR_ENGINE=layout de `worker_document`). Désactivé par défaut : il porte un
-  # modèle ONNX et n'a de sens qu'avec les autres pods d'OCR. Voir worker/document_process/README.md.
+  # -- Déploie le worker OCR (service `OCR`) : il lit une image d'un S3 avec les modèles PaddleOCR
+  # (ONNX Runtime) et rend le texte et les boîtes. Désactivé par défaut : il demande un S3 et une clé
+  # de worker (voir `envSecret`). Voir worker/ocr/README.md.
   # @section -- Worker_ocr
   enabled: false
   # -- Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet"
@@ -2465,6 +2466,11 @@ worker_ocr:
   envCm:
     CELERY_BROKER_URL: "redis://maboulangerie-redis:6379/0"
     CELERY_RESULT_BACKEND: "redis://maboulangerie-redis:6379/1"
+    MABOULANGERIE_URL: "http://maboulangerie-backend"
+    S3_BUCKET: "maboulangerie"
+    # Vide pour AWS ; sinon l'endpoint du S3 (RustFS, MinIO...).
+    S3_ENDPOINT_URL: ""
+    AWS_REGION: "us-east-1"
   # D: "D"
   # -- Map of environment variables to inject into a secret loaded by the app container (`valueFrom`
   # not supported). Values placed here are stored in plain text in the values file AND in the Helm
@@ -2473,7 +2479,9 @@ worker_ocr:
   # it (see the `VaultStaticSecret` example under `extraObjects`).
   # @section -- Worker_ocr
   envSecret: {}
-  # E: "E"
+  # MABOULANGERIE_API_KEY: "mbk_..."                           # clé de worker (Administration)
+  # AWS_ACCESS_KEY_ID: "..."
+  # AWS_SECRET_ACCESS_KEY: "..."
   ## Each probe is rendered verbatim via `toYaml`, so any `Probe` field (`exec`, `tcpSocket`,
   ## `grpc`...) is accepted, not just the `httpGet` shown here. To DISABLE a probe, set it to
   ## `null` - `{}` does not work, because Helm deep-merges values files and would merge these
@@ -2681,12 +2689,13 @@ worker_ocr:
     #   name: "metrics"
   resources:
     requests:
-      # -- Memory request for the app.
+      # -- Memory request for the app. The ONNX models and a full A4 page at 150 dpi peak around
+      # 680 MB (measured outside a container).
       # @section -- Worker_ocr
-      memory: "256Mi"
-      # -- CPU request for the app.
+      memory: "768Mi"
+      # -- CPU request for the app. ONNX Runtime uses several threads and a page takes a few seconds.
       # @section -- Worker_ocr
-      cpu: "100m"
+      cpu: "500m"
       # Other stuff like GPU, etc could be added here.
       # nvidia.com/gpu: "1"
       # ephemeral-storage: "100Mi"
@@ -2694,9 +2703,7 @@ worker_ocr:
       # -- Memory limit for the app.
       # @section -- Worker_ocr
       memory: "2Gi"
-      # -- CPU limit for the app.
-      # @section -- Worker_ocr
-      cpu: "500m"
+      # No CPU limit: the OCR is CPU-bound, a limit would only slow the tasks down.
       # Other stuff like GPU, etc could be added here.
       # nvidia.com/gpu: "1"
       # ephemeral-storage: "500Mi"

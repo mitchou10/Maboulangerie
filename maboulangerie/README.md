@@ -31,6 +31,7 @@ helm template maboulangerie ./maboulangerie -f <values de l'environnement>.yaml
 | Hôtes exposés | `frontend.ingress` / `backend.ingress` (ou `httpRoute`) |
 | `MABOULANGERIE_URL` (URL du backend dans le cluster), `MABOULANGERIE_API_KEY` (clé de worker `mbk_…`) | `worker_ocr.envCm` / `worker_ocr.envSecret`, puis `worker_ocr.enabled: true` |
 | Worker pages : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_pages.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_pages.envCm`, puis `worker_pages.enabled: true` |
+| Worker OCR : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` ; `S3_BUCKET` et `S3_ENDPOINT_URL` (le S3 qui contient les images à lire) | `worker_ocr.envSecret` / `worker_ocr.envCm` |
 
 Postgres n'est pas fourni par défaut : pointer `DATABASE_URL` vers une base existante, ou activer `cnpg` (CloudNativePG).
 Redis est activé (`redis.enabled`) et joignable à `maboulangerie-redis:6379`, adresse déjà utilisée par défaut pour
@@ -596,9 +597,9 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_ocr.dnsConfig | object | `{}` | Pod DNS configuration, merged with `dnsPolicy` by the kubelet. |
 | worker_ocr.dnsPolicy | string | `""` (`ClusterFirstWithHostNet` when `hostNetwork` is true) | Pod DNS policy. Left empty, it defaults to `ClusterFirstWithHostNet` when `hostNetwork` is true (otherwise a hostNetwork pod silently stops resolving cluster DNS) and to the Kubernetes default `ClusterFirst` when it isn't. |
 | worker_ocr.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
-| worker_ocr.enabled | bool | `false` | Déploie le pod d'OCR « texte des régions des pages scannées (PP-OCRv5) » (OCR_ENGINE=layout de `worker_document`). Désactivé par défaut : il porte un modèle ONNX et n'a de sens qu'avec les autres pods d'OCR. Voir worker/document_process/README.md. |
+| worker_ocr.enabled | bool | `false` | Déploie le worker OCR (service `OCR`) : il lit une image d'un S3 avec les modèles PaddleOCR (ONNX Runtime) et rend le texte et les boîtes. Désactivé par défaut : il demande un S3 et une clé de worker (voir `envSecret`). Voir worker/ocr/README.md. |
 | worker_ocr.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
-| worker_ocr.envCm | object | `{"CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","CELERY_RESULT_BACKEND":"redis://maboulangerie-redis:6379/1"}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| worker_ocr.envCm | object | `{"AWS_REGION":"us-east-1","CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","CELERY_RESULT_BACKEND":"redis://maboulangerie-redis:6379/1","MABOULANGERIE_URL":"http://maboulangerie-backend","S3_BUCKET":"maboulangerie","S3_ENDPOINT_URL":""}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
 | worker_ocr.envFrom | list | `[]` | Worker_ocr container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
 | worker_ocr.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
 | worker_ocr.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
@@ -746,10 +747,9 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| worker_ocr.resources.limits.cpu | string | `"500m"` | CPU limit for the app. |
 | worker_ocr.resources.limits.memory | string | `"2Gi"` | Memory limit for the app. |
-| worker_ocr.resources.requests.cpu | string | `"100m"` | CPU request for the app. |
-| worker_ocr.resources.requests.memory | string | `"256Mi"` | Memory request for the app. |
+| worker_ocr.resources.requests.cpu | string | `"500m"` | CPU request for the app. ONNX Runtime uses several threads and a page takes a few seconds. |
+| worker_ocr.resources.requests.memory | string | `"768Mi"` | Memory request for the app. The ONNX models and a full A4 page at 150 dpi peak around 680 MB (measured outside a container). |
 
 #### Service
 

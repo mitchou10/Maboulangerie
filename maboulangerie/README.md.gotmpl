@@ -24,6 +24,7 @@ helm template maboulangerie ./maboulangerie -f <values de l'environnement>.yaml
 | Hôtes exposés | `frontend.ingress` / `backend.ingress` (ou `httpRoute`) |
 | `MABOULANGERIE_URL` (URL du backend dans le cluster), `MABOULANGERIE_API_KEY` (clé de worker `mbk_…`) | `worker_ocr.envCm` / `worker_ocr.envSecret`, puis `worker_ocr.enabled: true` |
 | Worker pages : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_pages.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_pages.envCm`, puis `worker_pages.enabled: true` |
+| Worker OCR : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` ; `S3_BUCKET` et `S3_ENDPOINT_URL` (le S3 qui contient les images à lire) | `worker_ocr.envSecret` / `worker_ocr.envCm` |
 
 Postgres n'est pas fourni par défaut : pointer `DATABASE_URL` vers une base existante, ou activer `cnpg` (CloudNativePG).
 Redis est activé (`redis.enabled`) et joignable à `maboulangerie-redis:6379`, adresse déjà utilisée par défaut pour

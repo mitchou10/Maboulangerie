@@ -1,6 +1,6 @@
 [project]
 name = "worker-anonymiser"
-version = "0.1.0"
+version = "0.2.0"
 description = "Maboulangerie anonymiser worker (Celery): blurs, fills or replaces areas of an image"
 readme = "README.md"
 requires-python = ">=3.12"

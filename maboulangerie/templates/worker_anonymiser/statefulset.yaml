@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_anonymiser.enabled }}
+{{- if eq .Values.worker_anonymiser.deploymentType "StatefulSet" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_anonymiser") }}
+  labels: {{- include "helper.labels" (dict "root" . "componentName" "worker_anonymiser") | nindent 4 }}
+spec:
+  {{- if not .Values.worker_anonymiser.autoscaling.enabled }}
+  replicas: {{ .Values.worker_anonymiser.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_anonymiser.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_anonymiser") | nindent 6 }}
+  serviceName: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_anonymiser") }}
+  {{- with .Values.worker_anonymiser.updateStrategy }}
+  updateStrategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_anonymiser" "component" .Values.worker_anonymiser) | nindent 4 }}
+  {{- if or .Values.worker_anonymiser.volumeClaims .Values.worker_anonymiser.extraVolumeClaims }}
+  volumeClaimTemplates: {{- toYaml (concat (default (list) .Values.worker_anonymiser.volumeClaims) (default (list) .Values.worker_anonymiser.extraVolumeClaims)) | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}

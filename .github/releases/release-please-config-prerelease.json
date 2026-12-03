@@ -114,6 +114,20 @@
           "jsonpath": "$.package[?(@.name.value=='worker-anonymiser')].version"
         }
       ]
+    },
+    "worker/spreadsheet": {
+      "release-type": "python",
+      "package-name": "worker-spreadsheet",
+      "component": "worker-spreadsheet",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0-rc.1",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-spreadsheet')].version"
+        }
+      ]
     }
   }
 }

@@ -24,6 +24,7 @@ updates:
       - /worker/layout
       - /worker/entities
       - /worker/anonymiser
+      - /worker/spreadsheet
     target-branch: dev
     schedule:
       interval: weekly
@@ -41,6 +42,7 @@ updates:
       - /worker/layout
       - /worker/entities
       - /worker/anonymiser
+      - /worker/spreadsheet
     target-branch: dev
     schedule:
       interval: weekly

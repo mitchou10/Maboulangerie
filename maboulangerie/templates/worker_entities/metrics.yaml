@@ -1,0 +1,23 @@
+{{- if and .Values.enabled .Values.worker_entities.enabled }}
+{{- if .Values.worker_entities.metrics.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_entities-metrics") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_entities-metrics")) | nindent 4 }}
+  {{- if .Values.worker_entities.metrics.service.labels }}
+    {{- toYaml .Values.worker_entities.metrics.service.labels | nindent 4 }}
+  {{- end }}
+  {{- if .Values.worker_entities.metrics.service.annotations }}
+  annotations: {{- toYaml .Values.worker_entities.metrics.service.annotations | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.worker_entities.metrics.service.type | default "ClusterIP" }}
+  ports:
+  - port: {{ .Values.worker_entities.metrics.service.port }}
+    targetPort: {{ .Values.worker_entities.metrics.service.targetPort }}
+    protocol: TCP
+    name: {{ .Values.worker_entities.metrics.service.portName | default "metrics" }}
+  selector: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_entities") | nindent 4 }}
+{{- end }}
+{{- end }}

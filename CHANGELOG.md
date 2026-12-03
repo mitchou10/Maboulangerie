@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.0](https://github.com/mitchou10/Maboulangerie/compare/v0.6.0...v0.7.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** configure the storage and the resources of the OCR worker ([f1e4050](https://github.com/mitchou10/Maboulangerie/commit/f1e4050888bb53ca4fc85e4cb74c895be86db103))
+* **worker:** a real OCR with PaddleOCR models on ONNX Runtime ([eb482b5](https://github.com/mitchou10/Maboulangerie/commit/eb482b500a539841894cf536c3904d3bb0ac336a))
+
+
+### Bug Fixes
+
+* **worker:** keep the boxes of the OCR between 0 and 1 ([bc6f099](https://github.com/mitchou10/Maboulangerie/commit/bc6f09922cd33b0b6ac381adf51016220faf61de))
+
+
+### Code Refactoring
+
+* **worker:** the OCR returns the image key and its boxes ([c8ce8ad](https://github.com/mitchou10/Maboulangerie/commit/c8ce8ad44349b6171732fd149c38b8ca16d32d47))
+
+
+### Dependencies
+
+* **compose:** the OCR worker uses the development RustFS by default ([5628ae8](https://github.com/mitchou10/Maboulangerie/commit/5628ae82795a0cc8827a5ff334f16a2b99a31fb6))
+
 ## [0.6.0](https://github.com/mitchou10/Maboulangerie/compare/v0.5.0...v0.6.0) (2026-12-03)
 
 

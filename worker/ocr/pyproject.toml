@@ -1,6 +1,6 @@
 [project]
 name = "worker-ocr"
-version = "0.2.0"
+version = "0.3.0"
 description = "Maboulangerie OCR worker (Celery): PaddleOCR models run with ONNX Runtime"
 readme = "README.md"
 # onnxruntime has no wheel for Python 3.15 yet.

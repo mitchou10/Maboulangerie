@@ -1,6 +1,6 @@
 [project]
 name = "worker-spreadsheet"
-version = "0.0.0"
+version = "0.2.0"
 description = "Maboulangerie spreadsheet worker (Celery): profiles tabular files, runs SQL on them and draws charts"
 readme = "README.md"
 requires-python = ">=3.12"

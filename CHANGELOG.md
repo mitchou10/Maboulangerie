@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/mitchou10/Maboulangerie/compare/v0.7.0...v0.8.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the layout worker ([dd7664e](https://github.com/mitchou10/Maboulangerie/commit/dd7664e8374f5b84e60bf84f1e35c2586be13463))
+* **worker:** analyse the layout of an image with PP-StructureV3 ([89b4011](https://github.com/mitchou10/Maboulangerie/commit/89b4011dc0ad98507eeeef8cc4cebc0e67dfce76))
+
+
+### Dependencies
+
+* **compose:** add the layout worker ([c323e12](https://github.com/mitchou10/Maboulangerie/commit/c323e12168b38e9ca53c0ba6920e5e5165ad601a))
+
 ## [0.7.0](https://github.com/mitchou10/Maboulangerie/compare/v0.6.0...v0.7.0) (2026-12-03)
 
 

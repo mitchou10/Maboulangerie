@@ -39,6 +39,32 @@ docker compose up --build
   avec deux comptes de dev : `admin`/`admin` (rôle `admin`) et `boulanger`/`boulanger` (rôle `employe`).
 - Redis : sessions, état d'auth en attente (PKCE), rate-limiting du login.
 
+## Serveur MCP
+
+Le backend expose un serveur [MCP](https://modelcontextprotocol.io) (transport HTTP streamable) sur
+`/mcp` : un agent (Claude, un IDE…) y cherche les services disponibles et lance des tâches. Il ne
+fait que relayer l'API : mêmes droits (groupes), mêmes limites de débit, mêmes validations.
+
+Il faut une **clé d'API** (`mbc_…`, créée dans `/api/me/api-keys` ou pour un groupe), en
+`Authorization: Bearer mbc_…` ou `X-API-Key: mbc_…`. Sans clé valide : 401. Ni session ni jeton
+Keycloak n'ouvrent le serveur.
+
+```bash
+claude mcp add --transport http maboulangerie http://localhost:8000/mcp \
+  --header "Authorization: Bearer mbc_..."
+```
+
+| Outil | Rôle |
+| --- | --- |
+| `list_services` | liste paginée (`limit` ≤ 100, `offset`) des services accessibles |
+| `search_services` | recherche (nom, description du service ou de ses tâches), paginée |
+| `get_service` | un service (id ou nom) avec le contrat de chaque tâche (schémas d'entrée, de paramètres, de sortie) |
+| `run_task` | lance une tâche ; `wait_seconds` attend le résultat (plafonné par `MCP_MAX_WAIT_SECONDS`, 60 par défaut) |
+| `get_task`, `list_tasks`, `get_task_logs` | suivre ses tâches (état, sortie, journaux) |
+
+Les fichiers ne transitent pas : une tâche lit la clé S3 d'un fichier déjà stocké. `MCP_ENABLED=false`
+désactive le serveur.
+
 ## CI/CD
 
 Le pipeline s'appuie sur les workflows réutilisables de [dnum-mi/fabnum-cicd](https://github.com/dnum-mi/fabnum-cicd) :

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.10.0](https://github.com/mitchou10/Maboulangerie/compare/v0.9.0...v0.10.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the anonymiser worker ([75e3aef](https://github.com/mitchou10/Maboulangerie/commit/75e3aef7e1119be8e52e671a8be3e4f4899f6b77))
+* **worker:** anonymise an image by blurring, filling or replacing areas ([f10ac99](https://github.com/mitchou10/Maboulangerie/commit/f10ac99bc5f752e74ce1a7e05636bbe4ffa7db76))
+
+
+### Dependencies
+
+* **compose:** add the anonymiser worker ([b9fb2ac](https://github.com/mitchou10/Maboulangerie/commit/b9fb2ac1055e60532b0e090ed2ca42ebf1a84595))
+
 ## [0.9.0](https://github.com/mitchou10/Maboulangerie/compare/v0.8.0...v0.9.0) (2026-12-03)
 
 

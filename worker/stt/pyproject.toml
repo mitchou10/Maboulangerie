@@ -1,0 +1,42 @@
+[project]
+name = "worker-stt"
+version = "0.1.0"
+description = "Maboulangerie STT worker (Celery): audio transcribed to text with Whistle, a 16.9 MB speech model (cactus-compute)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.35",
+    "celery[redis]>=5.4",
+    # Whistle (16.9 MB): runs on the CPU in a native engine; it reads 16 kHz mono WAV or float samples.
+    "cactus-compute>=1.0",
+    # Decodes mp3, m4a, ogg, flac... and resamples to 16 kHz mono (it bundles ffmpeg).
+    "av>=14",
+    "numpy>=2",
+    "maboulangerie-sdk",
+]
+
+[tool.uv.sources]
+# Not on an index yet: installed from this repository (see the Dockerfile, which builds from the
+# repository root so that ../../sdk is available).
+maboulangerie-sdk = { path = "../../sdk" }
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pytest>=8.3",
+    "jsonschema>=4.26.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

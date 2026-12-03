@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_stt.enabled }}
+{{- if eq .Values.worker_stt.deploymentType "Deployment" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_stt") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_stt")) | nindent 4 }}
+spec:
+  {{- if not .Values.worker_stt.autoscaling.enabled }}
+  replicas: {{ .Values.worker_stt.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_stt.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_stt") | nindent 6 }}
+  strategy:
+    type: {{ .Values.worker_stt.strategy.type }}
+    {{- if eq .Values.worker_stt.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxUnavailable: {{ .Values.worker_stt.strategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.worker_stt.strategy.rollingUpdate.maxSurge }}
+    {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_stt" "component" .Values.worker_stt) | nindent 4 }}
+{{- end }}
+{{- end }}

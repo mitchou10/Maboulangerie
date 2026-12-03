@@ -8,6 +8,7 @@ Application de gestion de boulangerie, découpée en trois services indépendant
 - **`worker/ocr/`** — worker asynchrone [Celery](https://docs.celeryq.dev) (Python/uv) : OCR avec les modèles PaddleOCR exécutés par ONNX Runtime.
 - **`worker/pages/`** — worker Celery qui rend les pages d'un document S3 en JPEG avec [LiteParse](https://developers.llamaindex.ai/liteparse/).
 - **`worker/vlm/`** — worker Celery qui fait lire des formules (LaTeX), des tableaux (HTML), des graphiques et des images (descriptions) par un modèle de vision, via l'API OpenAI (OpenAI, vLLM, Ollama…).
+- **`worker/stt/`** — worker Celery qui transcrit des fichiers audio en texte avec [Whistle](https://huggingface.co/Cactus-Compute/whistle) (16,9 Mo, 7 langues) exécuté dans le worker, sur CPU : l'audio ne quitte pas la plateforme.
 - **`worker/tables/`** — worker Celery qui transforme les tableaux trouvés par le worker layout en cellules, grille de textes et HTML avec SLANet+ et PP-OCR de PaddleOCR exécutés par ONNX Runtime.
 - **`worker/spreadsheet/`** — worker Celery pour les fichiers tabulaires (csv, xlsx, xls, ods) : profil (feuilles, colonnes typées, statistiques), requêtes SQL (DuckDB, en lecture seule) et graphiques PNG.
 - **`worker/anonymiser/`** — worker Celery qui anonymise une image : zones floutées, masquées par une couleur ou remplacées par un texte, résultat enregistré dans un dossier `anonymised` à côté de l'original.

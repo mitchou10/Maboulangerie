@@ -27,6 +27,7 @@ updates:
       - /worker/spreadsheet
       - /worker/tables
       - /worker/vlm
+      - /worker/stt
     target-branch: dev
     schedule:
       interval: weekly
@@ -47,6 +48,7 @@ updates:
       - /worker/spreadsheet
       - /worker/tables
       - /worker/vlm
+      - /worker/stt
     target-branch: dev
     schedule:
       interval: weekly

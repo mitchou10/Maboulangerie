@@ -1,0 +1,38 @@
+[project]
+name = "worker-pages"
+version = "0.1.0"
+description = "Maboulangerie pages worker: renders the pages of a document as JPEG images"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.35",
+    "liteparse>=2.21",
+    "maboulangerie-sdk[simple]",
+    "pillow>=11",
+]
+
+[tool.uv.sources]
+# Not on an index yet: installed from this repository (see the Dockerfile, which builds from the
+# repository root so that ../../sdk is available).
+maboulangerie-sdk = { path = "../../sdk" }
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pytest>=8.3",
+    "jsonschema>=4.26.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

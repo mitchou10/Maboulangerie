@@ -1,0 +1,26 @@
+{{- if and .Values.enabled .Values.worker_vlm.enabled }}
+{{- /* Not gated on `deploymentType`: every supported kind (Deployment/StatefulSet/DaemonSet) can
+sit behind a Service, and `service.enabled` is the switch for components that take no traffic.
+This matches metrics.yaml, which is gated the same way. */ -}}
+{{- if .Values.worker_vlm.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_vlm") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_vlm")) | nindent 4 }}
+spec:
+  type: {{ .Values.worker_vlm.service.type | default "ClusterIP" }}
+  ports:
+  - port: {{ .Values.worker_vlm.service.port | default 80 }}
+    targetPort: {{ .Values.worker_vlm.containerPortName | default .Values.worker_vlm.containerPort | default 8080 }}
+    protocol: {{ .Values.worker_vlm.service.protocol | default "TCP" }}
+    {{- if and (eq .Values.worker_vlm.service.type "NodePort") .Values.worker_vlm.service.nodePort }}
+    nodePort: {{ .Values.worker_vlm.service.nodePort }}
+    {{- end }}
+    name: {{ .Values.worker_vlm.service.portName | default "http" }}
+  {{- if .Values.worker_vlm.service.extraPorts -}}
+  {{- toYaml .Values.worker_vlm.service.extraPorts | nindent 2 -}}
+  {{- end }}
+  selector: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_vlm") | nindent 4 }}
+{{- end }}
+{{- end }}

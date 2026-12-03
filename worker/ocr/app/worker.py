@@ -1,11 +1,17 @@
 """Maboulangerie OCR worker entry point.
 
-A Celery application that simulates an OCR: a task takes an S3 key and a threshold and returns the
-boxes of each page, reporting its progress and its logs to the backend through the SDK.
+A Celery application that reads an image stored on S3 with PaddleOCR models (ONNX Runtime): a task
+takes an S3 key and a threshold and returns the boxes and the text of the page, reporting its
+logs to the backend through the SDK.
+
+Environment: S3_BUCKET (required), S3_ENDPOINT_URL (for RustFS, MinIO and the like) and the usual
+AWS credentials (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION), CELERY_BROKER_URL and
+CELERY_RESULT_BACKEND, plus the SDK's own MABOULANGERIE_URL and MABOULANGERIE_API_KEY.
 """
 
 import os
 
+import boto3
 from celery import Celery
 from maboulangerie_sdk import TaskContext
 from maboulangerie_sdk.celery import attach_from_env, task_handler
@@ -27,9 +33,13 @@ attach_from_env(
     service="OCR",
     queue="celery",
     description="Extraction de texte à partir de documents scannés ou de photos "
-    "(factures, bons de livraison).",
+    "(factures, bons de livraison), avec PaddleOCR.",
     version=os.environ.get("WORKER_VERSION", ""),
 )
+
+
+def s3_client():
+    return boto3.client("s3", endpoint_url=os.environ.get("S3_ENDPOINT_URL") or None)
 
 
 # The tasks of the OCR service are declared with their contract (JSON Schema) where they are
@@ -37,7 +47,7 @@ attach_from_env(
 @task_handler(
     app,
     "ocr",
-    description="Reads a document and returns the boxes of each page.",
+    description="Reads an image and returns the boxes and the text of the page.",
     input_schema=INPUT_SCHEMA,
     params_schema=PARAMS_SCHEMA,
     output_schema=OUTPUT_SCHEMA,
@@ -46,13 +56,9 @@ def ocr(task: TaskContext) -> dict:
     s3_key = task.input["s3_key"]
     threshold = task.params.get("threshold", 0.5)
     task.info(f"Reading {s3_key} (threshold {threshold})")
-
-    def on_page(page: int, pages: int, kept: int) -> None:
-        task.info(f"Page {page}/{pages}: {kept} box(es) kept")
-        task.progress(page, pages, f"Page {page}/{pages}")
-
-    result = run_ocr(s3_key, threshold, on_page=on_page)
-    task.info(f"Done: {len(result['pages'])} page(s)")
+    result = run_ocr(s3_client(), os.environ["S3_BUCKET"], s3_key, threshold)
+    boxes = len(result["pages"][0]["bboxes"])
+    task.info(f"Done: {boxes} box(es) kept")
     return result
 
 

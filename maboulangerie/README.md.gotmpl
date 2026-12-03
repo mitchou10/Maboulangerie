@@ -5,9 +5,9 @@
 {{ template "chart.description" . }}
 
 {{ template "chart.requirementsSection" . }}
-Chart Helm de Maboulangerie : le **frontend**, le **backend** et le **worker OCR** (désactivé par défaut), avec Redis (broker des
+Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR** et le **worker pages** (désactivés par défaut), avec Redis (broker des
 workers) en dépendance. Même structure que le chart `millefeuille` de dig-dig-doc : un bloc de values par composant
-(`frontend`, `backend`, `worker_ocr`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
+(`frontend`, `backend`, `worker_ocr`, `worker_pages`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
 est commun.
 
 ```bash
@@ -23,6 +23,7 @@ helm template maboulangerie ./maboulangerie -f <values de l'environnement>.yaml
 | `KEYCLOAK_URL`, `KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `BACKEND_PUBLIC_URL`, `FRONTEND_URL` | `backend.envCm` |
 | Hôtes exposés | `frontend.ingress` / `backend.ingress` (ou `httpRoute`) |
 | `MABOULANGERIE_URL` (URL du backend dans le cluster), `MABOULANGERIE_API_KEY` (clé de worker `mbk_…`) | `worker_ocr.envCm` / `worker_ocr.envSecret`, puis `worker_ocr.enabled: true` |
+| Worker pages : `MABOULANGERIE_API_KEY`, `MABOULANGERIE_BROKER_URL` (RabbitMQ, non fourni par le chart), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_pages.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_pages.envCm`, puis `worker_pages.enabled: true` |
 
 Postgres n'est pas fourni par défaut : pointer `DATABASE_URL` vers une base existante, ou activer `cnpg` (CloudNativePG).
 Redis est activé (`redis.enabled`) et joignable à `maboulangerie-redis:6379`, adresse déjà utilisée par défaut pour

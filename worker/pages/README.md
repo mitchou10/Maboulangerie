@@ -1,6 +1,6 @@
 # Maboulangerie – Worker Pages
 
-Worker « simple » (sans Celery, voir [sdk/README.md](../../sdk/README.md)) qui rend les pages d'un
+Worker Celery qui rend les pages d'un
 document en images JPEG avec [LiteParse](https://developers.llamaindex.ai/liteparse/).
 
 **Tâche `pages`** : prend `{"s3_key": "dossier/doc.pdf"}` (paramètre optionnel `dpi`, 150 par défaut).
@@ -21,13 +21,14 @@ Les formats Office (docx, xlsx, pptx…) demandent LibreOffice, inclus dans l'im
 | `S3_BUCKET` | bucket du document et des pages (obligatoire) |
 | `S3_ENDPOINT_URL` | endpoint S3 (RustFS, MinIO…) ; ne pas le définir pour AWS |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION` | accès S3 |
-| `MABOULANGERIE_URL`, `MABOULANGERIE_API_KEY`, `MABOULANGERIE_BROKER_URL` | SDK |
+| `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND` | Redis (broker et résultats) |
+| `MABOULANGERIE_URL`, `MABOULANGERIE_API_KEY` | SDK (clé de worker) |
 
 ## Développement
 
 ```bash
 uv sync --group dev
-uv run python -m app.worker
+uv run celery -A app.worker worker --loglevel=info
 ```
 
 ## Tests

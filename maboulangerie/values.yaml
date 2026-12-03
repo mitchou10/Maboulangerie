@@ -2950,9 +2950,8 @@ worker_ocr:
           # @section -- Worker_ocr
           tlsConfig: {}
 worker_pages:
-  # -- Déploie le worker « pages » (service `Pages`, queue RabbitMQ `pages`) : il rend les pages d'un
-  # document S3 en JPEG avec LiteParse. Désactivé par défaut : il demande un RabbitMQ, un S3, et une
-  # clé de worker (voir `envSecret`). Voir worker/pages/README.md.
+  # -- Déploie le worker « pages » (service `Pages`, queue Celery `pages`) : il rend les pages d'un
+  # document S3 en JPEG avec LiteParse. Désactivé par défaut : il demande un S3 et une clé de worker (voir `envSecret`). Voir worker/pages/README.md.
   # @section -- Worker_pages
   enabled: false
   # -- Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet"
@@ -3238,6 +3237,8 @@ worker_pages:
   # -- Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported).
   # @section -- Worker_pages
   envCm:
+    CELERY_BROKER_URL: "redis://maboulangerie-redis:6379/0"
+    CELERY_RESULT_BACKEND: "redis://maboulangerie-redis:6379/1"
     MABOULANGERIE_URL: "http://maboulangerie-backend"
     S3_BUCKET: "maboulangerie"
     # Vide pour AWS ; sinon l'endpoint du S3 (RustFS, MinIO...).
@@ -3252,7 +3253,6 @@ worker_pages:
   # @section -- Worker_pages
   envSecret: {}
   # MABOULANGERIE_API_KEY: "mbk_..."                           # clé de worker (Administration)
-  # MABOULANGERIE_BROKER_URL: "amqp://user:pass@rabbitmq:5672//"
   # AWS_ACCESS_KEY_ID: "..."
   # AWS_SECRET_ACCESS_KEY: "..."
   ## Each probe is rendered verbatim via `toYaml`, so any `Probe` field (`exec`, `tcpSocket`,

@@ -1,13 +1,14 @@
 [project]
 name = "worker-pages"
 version = "0.1.0"
-description = "Maboulangerie pages worker: renders the pages of a document as JPEG images"
+description = "Maboulangerie pages worker (Celery): renders the pages of a document as JPEG images"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.35",
+    "celery[redis]>=5.4",
     "liteparse>=2.21",
-    "maboulangerie-sdk[simple]",
+    "maboulangerie-sdk",
     "pillow>=11",
 ]
 

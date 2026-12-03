@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_tables.enabled }}
+{{- if eq .Values.worker_tables.deploymentType "StatefulSet" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_tables") }}
+  labels: {{- include "helper.labels" (dict "root" . "componentName" "worker_tables") | nindent 4 }}
+spec:
+  {{- if not .Values.worker_tables.autoscaling.enabled }}
+  replicas: {{ .Values.worker_tables.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_tables.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_tables") | nindent 6 }}
+  serviceName: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_tables") }}
+  {{- with .Values.worker_tables.updateStrategy }}
+  updateStrategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_tables" "component" .Values.worker_tables) | nindent 4 }}
+  {{- if or .Values.worker_tables.volumeClaims .Values.worker_tables.extraVolumeClaims }}
+  volumeClaimTemplates: {{- toYaml (concat (default (list) .Values.worker_tables.volumeClaims) (default (list) .Values.worker_tables.extraVolumeClaims)) | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}

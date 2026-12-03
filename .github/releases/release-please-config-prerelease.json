@@ -86,6 +86,20 @@
           "jsonpath": "$.package[?(@.name.value=='worker-layout')].version"
         }
       ]
+    },
+    "worker/entities": {
+      "release-type": "python",
+      "package-name": "worker-entities",
+      "component": "worker-entities",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0-rc.1",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-entities')].version"
+        }
+      ]
     }
   }
 }

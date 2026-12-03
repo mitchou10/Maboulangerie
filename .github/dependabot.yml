@@ -22,6 +22,7 @@ updates:
       - /worker/ocr
       - /worker/pages
       - /worker/layout
+      - /worker/entities
     target-branch: dev
     schedule:
       interval: weekly
@@ -37,6 +38,7 @@ updates:
       - /worker/ocr
       - /worker/pages
       - /worker/layout
+      - /worker/entities
     target-branch: dev
     schedule:
       interval: weekly

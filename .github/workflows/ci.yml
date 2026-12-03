@@ -43,6 +43,7 @@ jobs:
       worker_tables: ${{ steps.filter.outputs.worker_tables }}
       worker_vlm: ${{ steps.filter.outputs.worker_vlm }}
       worker_stt: ${{ steps.filter.outputs.worker_stt }}
+      worker_tts: ${{ steps.filter.outputs.worker_tts }}
       ci: ${{ steps.filter.outputs.ci }}
       helm: ${{ steps.filter.outputs.helm }}
       services: ${{ steps.services.outputs.services }}
@@ -83,6 +84,9 @@ jobs:
             worker_stt:
               - 'worker/stt/**'
               - 'sdk/**'
+            worker_tts:
+              - 'worker/tts/**'
+              - 'sdk/**'
             worker_entities:
               - 'worker/entities/**'
               - 'sdk/**'
@@ -106,6 +110,7 @@ jobs:
           WORKER_TABLES: ${{ steps.filter.outputs.worker_tables }}
           WORKER_VLM: ${{ steps.filter.outputs.worker_vlm }}
           WORKER_STT: ${{ steps.filter.outputs.worker_stt }}
+          WORKER_TTS: ${{ steps.filter.outputs.worker_tts }}
           CI: ${{ steps.filter.outputs.ci }}
         run: |
           set -euo pipefail
@@ -145,6 +150,9 @@ jobs:
           fi
           if [ "$WORKER_STT" = "true" ] || [ "$CI" = "true" ]; then
             add '{"name":"worker-stt","context":".","dockerfile":"worker/stt/Dockerfile","target":"runtime"}'
+          fi
+          if [ "$WORKER_TTS" = "true" ] || [ "$CI" = "true" ]; then
+            add '{"name":"worker-tts","context":".","dockerfile":"worker/tts/Dockerfile","target":"runtime"}'
           fi
 
           echo "Images to build: $SERVICES"
@@ -197,7 +205,7 @@ jobs:
     uses: ./.github/workflows/lint.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.worker_tts == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 
@@ -205,7 +213,7 @@ jobs:
     uses: ./.github/workflows/unit-tests.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.worker_tts == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 

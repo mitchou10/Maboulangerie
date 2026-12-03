@@ -171,6 +171,20 @@
         }
       ]
     },
+    "worker/tts": {
+      "release-type": "python",
+      "package-name": "worker-tts",
+      "component": "worker-tts",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0-rc.1",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-tts')].version"
+        }
+      ]
+    },
     "sdk": {
       "release-type": "python",
       "package-name": "maboulangerie-sdk",

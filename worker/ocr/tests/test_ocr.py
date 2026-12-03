@@ -104,3 +104,29 @@ def test_to_boxes_makes_relative_rectangles_in_reading_order_and_clamps_them() -
 def test_the_declared_input_and_params_schemas(schema: dict, value: dict, valid: bool) -> None:
     validator = jsonschema.Draft202012Validator(schema)
     assert validator.is_valid(value) is valid
+
+
+@pytest.mark.parametrize("field", ["x", "y", "width", "height"])
+@pytest.mark.parametrize("value", [-0.1, 1.1])
+def test_the_output_schema_refuses_a_box_outside_the_image(field: str, value: float) -> None:
+    box = {"x": 0.1, "y": 0.1, "width": 0.2, "height": 0.2, "score": 0.9, "text": "a"}
+    jsonschema.validate({"s3_key": "a.png", "bboxes": [box]}, OUTPUT_SCHEMA)
+    box[field] = value
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({"s3_key": "a.png", "bboxes": [box]}, OUTPUT_SCHEMA)
+
+
+def test_a_box_entirely_outside_the_image_is_kept_inside_it_with_no_size() -> None:
+    right_of_it = [[250, 10], [300, 10], [300, 40], [250, 40]]
+    above_left_of_it = [[-60, -30], [-10, -30], [-10, -5], [-60, -5]]
+
+    # Reading order: the one above comes first.
+    left, right = to_boxes(
+        (200, 100), [right_of_it, above_left_of_it], ["right", "left"], [0.9, 0.9], threshold=0.5
+    )
+
+    # Stuck to the edge of the image, with no width where it is out sideways, no height where above.
+    assert (right["x"], right["width"], right["y"], right["height"]) == (1.0, 0.0, 0.1, 0.3)
+    assert (left["x"], left["width"], left["y"], left["height"]) == (0.0, 0.0, 0.0, 0.0)
+    for box in (right, left):
+        jsonschema.validate({"s3_key": "a.png", "bboxes": [box]}, OUTPUT_SCHEMA)

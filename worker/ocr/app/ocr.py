@@ -42,11 +42,11 @@ PARAMS_SCHEMA = {
 _BBOX = {
     "type": "object",
     "properties": {
-        # Relative to the image: 0 to 1.
-        "x": {"type": "number"},
-        "y": {"type": "number"},
-        "width": {"type": "number"},
-        "height": {"type": "number"},
+        # Relative to the image, always from 0 to 1 (`to_boxes` clamps them to the image).
+        "x": {"type": "number", "minimum": 0, "maximum": 1},
+        "y": {"type": "number", "minimum": 0, "maximum": 1},
+        "width": {"type": "number", "minimum": 0, "maximum": 1},
+        "height": {"type": "number", "minimum": 0, "maximum": 1},
         "score": {"type": "number", "minimum": 0, "maximum": 1},
         "text": {"type": "string"},
     },
@@ -85,8 +85,10 @@ def to_boxes(image_size: tuple[int, int], quads, texts, scores, threshold: float
             continue
         # The engine gives numpy numbers, which JSON cannot carry: plain floats from here on.
         xs, ys = [float(point[0]) for point in quad], [float(point[1]) for point in quad]
-        left, top = max(min(xs), 0), max(min(ys), 0)
-        right, bottom = min(max(xs), width), min(max(ys), height)
+        # Both edges are clamped to the image, so that a box that falls outside it entirely gets a
+        # width and a height of 0 rather than a negative one.
+        left, right = (min(max(edge, 0), width) for edge in (min(xs), max(xs)))
+        top, bottom = (min(max(edge, 0), height) for edge in (min(ys), max(ys)))
         boxes.append(
             {
                 "x": round(left / width, 4),

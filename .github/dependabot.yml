@@ -26,6 +26,7 @@ updates:
       - /worker/anonymiser
       - /worker/spreadsheet
       - /worker/tables
+      - /worker/vlm
     target-branch: dev
     schedule:
       interval: weekly
@@ -45,6 +46,7 @@ updates:
       - /worker/anonymiser
       - /worker/spreadsheet
       - /worker/tables
+      - /worker/vlm
     target-branch: dev
     schedule:
       interval: weekly

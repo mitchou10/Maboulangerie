@@ -139,6 +139,20 @@
           "jsonpath": "$.package[?(@.name.value=='worker-tables')].version"
         }
       ]
+    },
+    "worker/vlm": {
+      "release-type": "python",
+      "package-name": "worker-vlm",
+      "component": "worker-vlm",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-vlm')].version"
+        }
+      ]
     }
   }
 }

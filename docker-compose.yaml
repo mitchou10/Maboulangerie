@@ -108,8 +108,10 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # The OCR worker (simulated). Not started by default: it needs a worker key, made in the
-  # administration ("Clés de worker"). Put it in .env as MABOULANGERIE_API_KEY, then:
+  # The OCR worker (PaddleOCR models, run with ONNX Runtime). Not started by default: it needs a
+  # worker key, made in the administration ("Clés de worker"), put in .env as MABOULANGERIE_API_KEY,
+  # and an S3 holding the images to read (S3_BUCKET, S3_ENDPOINT_URL and the AWS_ variables, also in
+  # .env). Then:
   #   docker compose --profile worker up -d --build worker-ocr
   worker-ocr:
     profiles: ["worker"]
@@ -121,6 +123,11 @@ services:
       CELERY_RESULT_BACKEND: redis://redis:6379/1
       MABOULANGERIE_URL: http://backend:8000
       MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
     depends_on:
       redis:
         condition: service_healthy

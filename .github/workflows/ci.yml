@@ -41,6 +41,7 @@ jobs:
       worker_anonymiser: ${{ steps.filter.outputs.worker_anonymiser }}
       worker_spreadsheet: ${{ steps.filter.outputs.worker_spreadsheet }}
       worker_tables: ${{ steps.filter.outputs.worker_tables }}
+      worker_vlm: ${{ steps.filter.outputs.worker_vlm }}
       ci: ${{ steps.filter.outputs.ci }}
       helm: ${{ steps.filter.outputs.helm }}
       services: ${{ steps.services.outputs.services }}
@@ -75,6 +76,9 @@ jobs:
             worker_tables:
               - 'worker/tables/**'
               - 'sdk/**'
+            worker_vlm:
+              - 'worker/vlm/**'
+              - 'sdk/**'
             worker_entities:
               - 'worker/entities/**'
               - 'sdk/**'
@@ -96,6 +100,7 @@ jobs:
           WORKER_ANONYMISER: ${{ steps.filter.outputs.worker_anonymiser }}
           WORKER_SPREADSHEET: ${{ steps.filter.outputs.worker_spreadsheet }}
           WORKER_TABLES: ${{ steps.filter.outputs.worker_tables }}
+          WORKER_VLM: ${{ steps.filter.outputs.worker_vlm }}
           CI: ${{ steps.filter.outputs.ci }}
         run: |
           set -euo pipefail
@@ -129,6 +134,9 @@ jobs:
           fi
           if [ "$WORKER_TABLES" = "true" ] || [ "$CI" = "true" ]; then
             add '{"name":"worker-tables","context":".","dockerfile":"worker/tables/Dockerfile","target":"runtime"}'
+          fi
+          if [ "$WORKER_VLM" = "true" ] || [ "$CI" = "true" ]; then
+            add '{"name":"worker-vlm","context":".","dockerfile":"worker/vlm/Dockerfile","target":"runtime"}'
           fi
 
           echo "Images to build: $SERVICES"
@@ -181,7 +189,7 @@ jobs:
     uses: ./.github/workflows/lint.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 
@@ -189,7 +197,7 @@ jobs:
     uses: ./.github/workflows/unit-tests.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 

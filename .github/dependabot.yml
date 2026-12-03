@@ -23,6 +23,7 @@ updates:
       - /worker/pages
       - /worker/layout
       - /worker/entities
+      - /worker/anonymiser
     target-branch: dev
     schedule:
       interval: weekly
@@ -39,6 +40,7 @@ updates:
       - /worker/pages
       - /worker/layout
       - /worker/entities
+      - /worker/anonymiser
     target-branch: dev
     schedule:
       interval: weekly

@@ -164,6 +164,30 @@ jobs:
         working-directory: worker/pages
         run: uv run pytest
 
+  unit-tests-worker-layout:
+    name: worker/layout
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ inputs.PYTHON_VERSION }}
+          enable-cache: true
+          cache-dependency-glob: worker/layout/uv.lock
+
+      - name: Install worker dependencies
+        working-directory: worker/layout
+        run: uv sync --group dev
+
+      - name: Run tests
+        working-directory: worker/layout
+        run: uv run pytest
+
   unit-tests-sdk:
     name: sdk
     runs-on: ubuntu-latest

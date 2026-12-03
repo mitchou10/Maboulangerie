@@ -69,6 +69,20 @@
           "jsonpath": "$.package[?(@.name.value=='worker-pages')].version"
         }
       ]
+    },
+    "worker/layout": {
+      "release-type": "python",
+      "package-name": "worker-layout",
+      "component": "worker-layout",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-layout')].version"
+        }
+      ]
     }
   }
 }

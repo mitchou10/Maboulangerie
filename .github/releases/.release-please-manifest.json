@@ -1,1 +1,1 @@
-{".":"0.11.0","backend":"0.4.0","frontend":"0.4.0","worker/ocr":"0.3.1","worker/pages":"0.1.0","worker/layout":"0.1.0","worker/entities":"0.1.0","worker/anonymiser":"0.2.0","worker/spreadsheet":"0.2.0","worker/tables":"0.1.0"}
+{".":"0.12.0","backend":"0.4.0","frontend":"0.4.0","worker/ocr":"0.3.1","worker/pages":"0.1.0","worker/layout":"0.1.0","worker/entities":"0.1.0","worker/anonymiser":"0.2.0","worker/spreadsheet":"0.2.0","worker/tables":"0.2.0"}

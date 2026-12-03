@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/mitchou10/Maboulangerie/compare/v0.11.0...v0.12.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the tables worker ([cc85b2a](https://github.com/mitchou10/Maboulangerie/commit/cc85b2a0e617d0aed6c68ee3ebc286e77229ed14))
+* **worker:** recognise the tables of a layout analysis ([3276682](https://github.com/mitchou10/Maboulangerie/commit/32766827ce6931ae1f29ae11223dc5871f171ee5))
+
+
+### Dependencies
+
+* **compose:** add the tables worker ([b6e9ce6](https://github.com/mitchou10/Maboulangerie/commit/b6e9ce6f2c0b5513b16049de699ae55c1cb31c3c))
+
 ## [0.11.0](https://github.com/mitchou10/Maboulangerie/compare/v0.10.0...v0.11.0) (2026-12-03)
 
 

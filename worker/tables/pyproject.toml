@@ -1,6 +1,6 @@
 [project]
 name = "worker-tables"
-version = "0.0.0"
+version = "0.2.0"
 description = "Maboulangerie tables worker (Celery): recognises the tables of a layout analysis with SLANet+ and PP-OCR run with ONNX Runtime"
 readme = "README.md"
 # onnxruntime has no wheel for Python 3.15 yet.

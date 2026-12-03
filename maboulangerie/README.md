@@ -2,7 +2,7 @@
 
 ![Version: 0.13.0](https://img.shields.io/badge/Version-0.13.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.15.0](https://img.shields.io/badge/AppVersion-0.15.0-informational?style=flat-square)
 
-A Helm chart to deploy maboulangerie (frontend, backend and the OCR, pages, layout, entities, anonymiser, spreadsheet, tables and vlm workers).
+A Helm chart to deploy maboulangerie (frontend, backend and the OCR, pages, layout, entities, anonymiser, spreadsheet, tables, vlm and stt workers).
 
 ## Requirements
 
@@ -1812,7 +1812,7 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_spreadsheet.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
 | worker_spreadsheet.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
 
-### WorkerTables
+### WorkerStt
 
 #### General
 
@@ -1830,7 +1830,7 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_stt.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
 | worker_stt.enabled | bool | `false` | Déploie le worker stt (service `Stt`, queue Celery `stt`) : il transcrit des fichiers audio d'un S3 en texte avec Whistle, un modèle de 16,9 Mo (anglais, allemand, français, espagnol, italien, néerlandais, polonais) exécuté dans le worker, sur CPU : l'audio ne quitte pas la plateforme. Désactivé par défaut : il demande un S3 et une clé de worker (voir `envCm` et `envSecret`). Voir worker/stt/README.md. |
 | worker_stt.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
-| worker_stt.envCm | object | `{"AWS_REGION":"us-east-1","CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","CELERY_RESULT_BACKEND":"redis://maboulangerie-redis:6379/1","MABOULANGERIE_URL":"http://maboulangerie-backend","OPENAI_BASE_URL":"","S3_BUCKET":"maboulangerie","S3_ENDPOINT_URL":"","VLM_MODEL":""}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| worker_stt.envCm | object | `{"AWS_REGION":"us-east-1","CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","CELERY_RESULT_BACKEND":"redis://maboulangerie-redis:6379/1","MABOULANGERIE_URL":"http://maboulangerie-backend","S3_BUCKET":"maboulangerie","S3_ENDPOINT_URL":"","STT_MAX_DURATION_SECONDS":"3600"}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
 | worker_stt.envFrom | list | `[]` | Worker_stt container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
 | worker_stt.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
 | worker_stt.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
@@ -1858,28 +1858,53 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_stt.volumeClaims | list | `[]` | List of volumeClaims to add, rendered as the StatefulSet's `volumeClaimTemplates`. Requires `deploymentType: "StatefulSet"` - setting it on a Deployment or DaemonSet fails at render time rather than being silently dropped (use `volumes`/`extraVolumes` there instead). |
 | worker_stt.volumeMounts | list | `[{"mountPath":"/tmp","name":"tmp"}]` | List of mounts to add (normally used with `volumes` or `volumeClaims`). Prefer this for mounts the chart itself always needs; use `extraVolumeMounts` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to the `/tmp` mount backing the hardened `readOnlyRootFilesystem` default (see `volumes` above). |
 | worker_stt.volumes | list | `[{"emptyDir":{},"name":"tmp"}]` | List of volumes to add. Prefer this for volumes the chart itself always needs (e.g. security-hardening `emptyDir`s); use `extraVolumes` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to a `/tmp` `emptyDir`, which is what makes the default `securityContext.readOnlyRootFilesystem: true` usable - drop it only if you also relax that. Helm replaces lists wholesale rather than merging them, so overriding this key means restating the entries you want to keep. |
+
+#### Autoscaling
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.autoscaling.enabled | bool | `false` | Enable Horizontal Pod Autoscaler for the app. |
 | worker_stt.autoscaling.maxReplicas | int | `3` | Maximum number of replicas for the app. |
 | worker_stt.autoscaling.minReplicas | int | `1` | Minimum number of replicas for the app. |
 | worker_stt.autoscaling.targetCPUUtilizationPercentage | int | `80` | Average CPU utilization percentage for the app. |
 | worker_stt.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Average memory utilization percentage for the app. |
+
+#### GrpcRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.grpcRoute.annotations | object | `{}` | Additional GRPCRoute annotations. |
 | worker_stt.grpcRoute.enabled | bool | `false` | Enable a GRPCRoute resource for this service. |
 | worker_stt.grpcRoute.hostnames | list | `[]` | Hostnames for the GRPCRoute to match. |
 | worker_stt.grpcRoute.labels | object | `{}` | Additional GRPCRoute labels. |
 | worker_stt.grpcRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the GRPCRoute to. |
 | worker_stt.grpcRoute.rules | list | `[]` | Routing rules for the GRPCRoute. |
+
+#### HttpRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
 | worker_stt.httpRoute.enabled | bool | `false` | Enable an HTTPRoute resource for this service. |
 | worker_stt.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
 | worker_stt.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
 | worker_stt.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
 | worker_stt.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. |
+
+#### Image
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
 | worker_stt.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
 | worker_stt.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
 | worker_stt.image.repository | string | `"mitchou10/maboulangerie/worker-stt"` | Repository to use for the app. |
 | worker_stt.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
+
+#### Ingress
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.ingress.annotations | object | `{}` | Additional ingress annotations. |
 | worker_stt.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
 | worker_stt.ingress.enabled | bool | `false` | Whether or not ingress should be enabled. |
@@ -1891,6 +1916,11 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_stt.ingress.hosts[0].paths[0].pathType | string | `"Prefix"` | Path type of the host record. |
 | worker_stt.ingress.labels | object | `{}` | Additional ingress labels. |
 | worker_stt.ingress.tls | list | `[]` | Enable TLS configuration. |
+
+#### Metrics
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.metrics.enabled | bool | `false` | Deploy metrics service. |
 | worker_stt.metrics.service.annotations | object | `{}` | Metrics service annotations. |
 | worker_stt.metrics.service.labels | object | `{}` | Metrics service labels. |
@@ -1914,23 +1944,48 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_stt.metrics.serviceMonitor.endpoints[0].selector | object | `{}` | Prometheus ServiceMonitor selector. |
 | worker_stt.metrics.serviceMonitor.endpoints[0].tlsConfig | object | `{}` | Prometheus ServiceMonitor tlsConfig. |
 | worker_stt.metrics.serviceMonitor.labels | object | `{}` | Prometheus ServiceMonitor labels. |
+
+#### NetworkPolicy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.networkPolicy.annotations | object | `{}` | Annotations to be added to the app NetworkPolicy. |
 | worker_stt.networkPolicy.create | bool | `false` | Create NetworkPolicy object for the app. The policy always selects this component's pods only (via its selector labels), never the whole namespace. |
 | worker_stt.networkPolicy.egress | list | `[]` | Egress rules for the NetworkPolicy object. |
 | worker_stt.networkPolicy.ingress | list | `[]` | Ingress rules for the NetworkPolicy object. |
 | worker_stt.networkPolicy.labels | object | `{}` | Labels to be added to the app NetworkPolicy. |
 | worker_stt.networkPolicy.policyTypes | list | `["Ingress"]` | Policy types used in the NetworkPolicy object. |
+
+#### Pdb
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.pdb.annotations | object | `{}` | Annotations to be added to app pdb. |
 | worker_stt.pdb.enabled | bool | `false` | Deploy a PodDisruptionBudget for the app |
 | worker_stt.pdb.labels | object | `{}` | Labels to be added to app pdb. |
 | worker_stt.pdb.maxUnavailable | string | `""` | Number of pods that are unavailable after eviction as number or percentage (eg.: 50%). Has higher precedence over `worker_stt.pdb.minAvailable`. |
 | worker_stt.pdb.minAvailable | string | `""` | Number of pods that are available after eviction as number or percentage (eg.: 50%). One of `minAvailable` / `maxUnavailable` must be set when `pdb.enabled` is true - a budget of 0 is the same as having no budget at all, so leaving both empty fails at render time. |
+
+#### Probes
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.probes.livenessProbe | string | `nil` |  |
 | worker_stt.probes.readinessProbe | string | `nil` |  |
 | worker_stt.probes.startupProbe | string | `nil` |  |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.resources.limits.memory | string | `"1Gi"` | Memory limit for the app. |
 | worker_stt.resources.requests.cpu | string | `"100m"` | CPU request for the app. Almost all the time is spent waiting for the model. |
 | worker_stt.resources.requests.memory | string | `"256Mi"` | Memory request for the app. The worker runs no model: it cuts the images and waits for the API. A few large crops at once peak around 170 MB (measured in a container). |
+
+#### Service
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.service.enabled | bool | `false` | Whether or not to create a Service for the app. Set to `false` for components that don't accept traffic (e.g. a queue consumer with no `containerPort`). |
 | worker_stt.service.extraPorts | list | `[]` | Extra service ports. |
 | worker_stt.service.nodePort | int | `null` (allocated by Kubernetes) | Port used when type is `NodePort` to expose the service on the given node port. Left empty, Kubernetes allocates one from the configured node-port range, which avoids two releases of this chart colliding on the same hardcoded port. |
@@ -1938,6 +1993,11 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_stt.service.portName | string | `"http"` | Port name used by the service. |
 | worker_stt.service.protocol | string | `"TCP"` | Protocol used by the service. |
 | worker_stt.service.type | string | `"ClusterIP"` | Type of service to create for the app. |
+
+#### ServiceAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.serviceAccount.annotations | object | `{}` | Annotations applied to created service account. |
 | worker_stt.serviceAccount.automountServiceAccountToken | bool | `false` | Should the service account access token be automount in the pod. |
 | worker_stt.serviceAccount.clusterRole.create | bool | `false` | Should the clusterRole be created. |
@@ -1947,9 +2007,21 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_stt.serviceAccount.name | string | `""` | Service account name. |
 | worker_stt.serviceAccount.role.create | bool | `false` | Should the role be created. |
 | worker_stt.serviceAccount.role.rules | list | `[]` | Role rules associated with the service account. |
+
+#### Strategy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_stt.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
 | worker_stt.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
 | worker_stt.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
+
+### WorkerTables
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
 | worker_tables.affinity | object | `{}` | Affinity used for app pod. |
 | worker_tables.args | list | `[]` | Worker_tables container command args. |
 | worker_tables.automountServiceAccountToken | bool | `false` | Mount the ServiceAccount token into the app pods. Defaults to false so a compromised container holds no API credentials; the API server does not need the token unless the app actually talks to the Kubernetes API. Applied at pod level so it holds even when `serviceAccount.name` points at an SA that automounts. |

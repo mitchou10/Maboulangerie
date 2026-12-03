@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.11.0](https://github.com/mitchou10/Maboulangerie/compare/v0.10.0...v0.11.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the spreadsheet worker ([397fea7](https://github.com/mitchou10/Maboulangerie/commit/397fea7a57fb8ce936bdd82a76c47cefbbac20c4))
+* **worker:** profile, query and chart tabular files ([300c739](https://github.com/mitchou10/Maboulangerie/commit/300c739314415966b2d5cf21c43d9f4a8a0dbd7a))
+
+
+### Dependencies
+
+* **compose:** add the spreadsheet worker ([3de41bb](https://github.com/mitchou10/Maboulangerie/commit/3de41bb898407011f8ff2ca6432f59c41af5d07c))
+
 ## [0.10.0](https://github.com/mitchou10/Maboulangerie/compare/v0.9.0...v0.10.0) (2026-12-03)
 
 

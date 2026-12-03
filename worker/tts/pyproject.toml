@@ -1,0 +1,72 @@
+[project]
+name = "worker-tts"
+version = "0.1.0"
+description = "Maboulangerie TTS worker (Celery): text turned into speech with Kitten TTS, a 17 MB model that runs on the CPU"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.35",
+    "celery[redis]>=5.4",
+    # Kitten TTS 2 nano (17 MB, ONNX). The package declares PyTorch, transformers, librosa... for its
+    # big models; the ONNX nano needs only what is listed after it, and `exclude-dependencies` below
+    # keeps the heavy ones out (the image stays small).
+    "kittenml>=0.9.9",
+    "onnxruntime>=1.20",
+    "espeakng_loader",
+    "phonemizer>=3.4",
+    "huggingface_hub",
+    "numpy>=2",
+    # Writes the audio (wav, flac, ogg, mp3).
+    "soundfile>=0.13",
+    "maboulangerie-sdk",
+]
+
+[tool.uv]
+# Not needed to speak the languages below. English is the exception: its phonemizer needs PyTorch,
+# transformers, spaCy and a spaCy model downloaded at run time, so it is not offered (see the README).
+exclude-dependencies = [
+    "torch",
+    "torchaudio",
+    "transformers",
+    "safetensors",
+    "scipy",
+    "librosa",
+    "brotli",
+    "einops",
+    "diffusers",
+    "omegaconf",
+    "hydra-core",
+    "s3tokenizer",
+    "resemble-perth",
+    "pyloudnorm",
+    "kitten-text-processing",
+    "misaki",
+    "spacy",
+    "num2words",
+]
+
+[tool.uv.sources]
+# Not on an index yet: installed from this repository (see the Dockerfile, which builds from the
+# repository root so that ../../sdk is available).
+maboulangerie-sdk = { path = "../../sdk" }
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pytest>=8.3",
+    "jsonschema>=4.26.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

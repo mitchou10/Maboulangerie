@@ -28,6 +28,7 @@ updates:
       - /worker/tables
       - /worker/vlm
       - /worker/stt
+      - /worker/tts
     target-branch: dev
     schedule:
       interval: weekly
@@ -49,6 +50,7 @@ updates:
       - /worker/tables
       - /worker/vlm
       - /worker/stt
+      - /worker/tts
     target-branch: dev
     schedule:
       interval: weekly

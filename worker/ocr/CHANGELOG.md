@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/mitchou10/Maboulangerie/compare/worker-ocr-v0.3.0...worker-ocr-v0.3.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* **worker:** keep the OCR image on Python 3.14 ([1e3572f](https://github.com/mitchou10/Maboulangerie/commit/1e3572f7acab1f073beacb05405924c8a436bfaf))
+
 ## [0.3.0](https://github.com/mitchou10/Maboulangerie/compare/worker-ocr-v0.2.0...worker-ocr-v0.3.0) (2026-12-03)
 
 

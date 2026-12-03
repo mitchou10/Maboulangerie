@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.9.0](https://github.com/mitchou10/Maboulangerie/compare/v0.8.0...v0.9.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the entities worker ([5626069](https://github.com/mitchou10/Maboulangerie/commit/562606955d3c542a9bb429c189f821e3a674131b))
+* **worker:** extract entities from the OCR of a document with GLiNER2 ([8688054](https://github.com/mitchou10/Maboulangerie/commit/8688054dfd699c6430d4b965a7358eb86305ae59))
+
+
+### Bug Fixes
+
+* **worker:** keep the OCR image on Python 3.14 ([1e3572f](https://github.com/mitchou10/Maboulangerie/commit/1e3572f7acab1f073beacb05405924c8a436bfaf))
+
+
+### Dependencies
+
+* **compose:** add the entities worker ([6d4e7dd](https://github.com/mitchou10/Maboulangerie/commit/6d4e7ddd5323eab9313ac87b8f88b4b4fc188393))
+
 ## [0.8.0](https://github.com/mitchou10/Maboulangerie/compare/v0.7.0...v0.8.0) (2026-12-03)
 
 

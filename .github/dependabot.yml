@@ -20,6 +20,7 @@ updates:
       - /frontend
       - /backend
       - /worker/ocr
+      - /worker/pages
     target-branch: dev
     schedule:
       interval: weekly
@@ -33,6 +34,7 @@ updates:
     directories:
       - /backend
       - /worker/ocr
+      - /worker/pages
     target-branch: dev
     schedule:
       interval: weekly

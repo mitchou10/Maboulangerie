@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.14.0](https://github.com/mitchou10/Maboulangerie/compare/v0.13.0...v0.14.0) (2026-12-03)
+
+
+### Features
+
+* **backend:** search the services and read one of them ([5788272](https://github.com/mitchou10/Maboulangerie/commit/5788272f1b60cd13ca3493086ee95f033c0762e8))
+* **backend:** serve an mcp server opened by api keys ([c5a5f44](https://github.com/mitchou10/Maboulangerie/commit/c5a5f4461af41e728d3edf833d2d03fe24fc48be))
+
 ## [0.13.0](https://github.com/mitchou10/Maboulangerie/compare/v0.12.0...v0.13.0) (2026-12-03)
 
 

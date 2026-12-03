@@ -96,7 +96,7 @@ services:
   # RabbitMQ: the broker of the "simple" services (type `simple`, see sdk/README.md). Not started by
   # default; `docker compose --profile simple up -d rabbitmq` (management UI on http://localhost:15672).
   rabbitmq:
-    profiles: ["simple", "pages"]
+    profiles: ["simple"]
     image: rabbitmq:4-management-alpine
     ports:
       - "5672:5672"
@@ -169,11 +169,11 @@ services:
       - rustfs
     restart: "no"
 
-  # The pages worker (a "simple" worker, on RabbitMQ): renders the pages of a document stored on S3
+  # The pages worker (Celery, on Redis): renders the pages of a document stored on S3
   # as JPEG. Not started by default: it needs a worker key (see worker-ocr), put in .env as
   # MABOULANGERIE_API_KEY. It uses the RustFS above; to use another S3, set S3_ENDPOINT_URL,
   # S3_BUCKET and the AWS_ variables in .env. Then:
-  #   docker compose --profile simple --profile pages up -d --build
+  #   docker compose --profile pages up -d --build
   worker-pages:
     profiles: ["pages"]
     build:
@@ -182,14 +182,15 @@ services:
     environment:
       MABOULANGERIE_URL: http://backend:8000
       MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
-      MABOULANGERIE_BROKER_URL: amqp://guest:guest@rabbitmq:5672//
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
       S3_BUCKET: ${S3_BUCKET:-maboulangerie}
       S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://rustfs:9000}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-rustfsadmin}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-rustfsadmin}
       AWS_REGION: ${AWS_REGION:-us-east-1}
     depends_on:
-      rabbitmq:
+      redis:
         condition: service_healthy
       rustfs-init:
         condition: service_completed_successfully

@@ -5,22 +5,21 @@ from PIL import Image
 from tests.test_pages import FakeS3
 
 
-def env(monkeypatch) -> None:
-    # A SimpleWorker needs its settings when it is built (no registry is contacted before run()).
-    monkeypatch.setenv("MABOULANGERIE_URL", "http://backend.test")
-    monkeypatch.setenv("MABOULANGERIE_API_KEY", "mbk_test")
-    monkeypatch.setenv("MABOULANGERIE_BROKER_URL", "memory://")
+def test_ping() -> None:
+    from app.worker import ping
+
+    assert ping.run() == "pong"
 
 
-def test_the_worker_consumes_the_pages_queue(monkeypatch) -> None:
-    env(monkeypatch)
+def test_the_worker_consumes_the_pages_queue_and_runs_without_a_registry_configured() -> None:
+    # No MABOULANGERIE_URL / MABOULANGERIE_API_KEY: importing the worker must not need a backend.
     from app import worker
 
-    assert worker.worker.queue == "pages"
+    assert worker.app.main == "worker_pages"
+    assert worker.app.conf.task_default_queue == "pages"
 
 
 def test_the_handler_reports_progress_and_returns_the_pages(monkeypatch) -> None:
-    env(monkeypatch)
     monkeypatch.setenv("S3_BUCKET", "bucket")
     from app import worker
 

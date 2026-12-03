@@ -24,4 +24,4 @@ COPY --from=builder --chown=maboulangerie:maboulangerie /src/worker/pages/.venv 
 COPY --from=builder --chown=maboulangerie:maboulangerie /src/worker/pages/app ./app
 USER maboulangerie
 ENV PATH="/src/worker/pages/.venv/bin:$PATH"
-CMD ["python", "-m", "app.worker"]
+CMD ["celery", "-A", "app.worker", "worker", "--loglevel=info"]

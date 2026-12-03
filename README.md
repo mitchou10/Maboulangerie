@@ -6,7 +6,7 @@ Application de gestion de boulangerie, découpée en trois services indépendant
 - **`backend/`** — API en [FastAPI](https://fastapi.tiangolo.com) (Python, géré avec [uv](https://docs.astral.sh/uv/)).
 - **`sdk/`** — SDK Python à installer dans un worker : il l'enregistre auprès du backend et envoie son heartbeat (voir [sdk/README.md](sdk/README.md)).
 - **`worker/ocr/`** — worker asynchrone [Celery](https://docs.celeryq.dev) (Python/uv).
-- **`worker/pages/`** — worker « simple » (sans Celery, sur une queue RabbitMQ) qui rend les pages d'un document S3 en JPEG avec [LiteParse](https://developers.llamaindex.ai/liteparse/).
+- **`worker/pages/`** — worker Celery qui rend les pages d'un document S3 en JPEG avec [LiteParse](https://developers.llamaindex.ai/liteparse/).
 
 D'autres workers pourront être ajoutés sous `worker/<nom>/` en suivant le même modèle.
 

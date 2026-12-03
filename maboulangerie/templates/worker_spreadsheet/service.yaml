@@ -1,0 +1,26 @@
+{{- if and .Values.enabled .Values.worker_spreadsheet.enabled }}
+{{- /* Not gated on `deploymentType`: every supported kind (Deployment/StatefulSet/DaemonSet) can
+sit behind a Service, and `service.enabled` is the switch for components that take no traffic.
+This matches metrics.yaml, which is gated the same way. */ -}}
+{{- if .Values.worker_spreadsheet.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_spreadsheet") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_spreadsheet")) | nindent 4 }}
+spec:
+  type: {{ .Values.worker_spreadsheet.service.type | default "ClusterIP" }}
+  ports:
+  - port: {{ .Values.worker_spreadsheet.service.port | default 80 }}
+    targetPort: {{ .Values.worker_spreadsheet.containerPortName | default .Values.worker_spreadsheet.containerPort | default 8080 }}
+    protocol: {{ .Values.worker_spreadsheet.service.protocol | default "TCP" }}
+    {{- if and (eq .Values.worker_spreadsheet.service.type "NodePort") .Values.worker_spreadsheet.service.nodePort }}
+    nodePort: {{ .Values.worker_spreadsheet.service.nodePort }}
+    {{- end }}
+    name: {{ .Values.worker_spreadsheet.service.portName | default "http" }}
+  {{- if .Values.worker_spreadsheet.service.extraPorts -}}
+  {{- toYaml .Values.worker_spreadsheet.service.extraPorts | nindent 2 -}}
+  {{- end }}
+  selector: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_spreadsheet") | nindent 4 }}
+{{- end }}
+{{- end }}

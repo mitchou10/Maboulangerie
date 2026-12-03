@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/mitchou10/Maboulangerie/compare/v0.16.0...v0.17.0) (2026-12-03)
+
+
+### Features
+
+* **worker:** add a tts worker that speaks french text with kitten tts ([#55](https://github.com/mitchou10/Maboulangerie/issues/55)) ([e8737aa](https://github.com/mitchou10/Maboulangerie/commit/e8737aa32d464afdd9642677666cdfb668c5c278))
+
 ## [0.16.0](https://github.com/mitchou10/Maboulangerie/compare/v0.15.0...v0.16.0) (2026-12-03)
 
 

@@ -234,6 +234,29 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # The entities worker (Celery, on Redis): extracts entities from the OCR of a document with GLiNER2.
+  # The input is the OCR, not an image: no S3 here. Not started by default: it needs a worker key (see
+  # worker-ocr), put in .env as MABOULANGERIE_API_KEY. Then:
+  #   docker compose --profile entities up -d --build
+  # The model (about 1 GB) is downloaded when the image is built, not when it starts. Allow about 3 GB
+  # of memory for the container.
+  worker-entities:
+    profiles: ["entities"]
+    build:
+      context: .
+      dockerfile: worker/entities/Dockerfile
+    environment:
+      MABOULANGERIE_URL: http://backend:8000
+      MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.2
     # Imports the maboulangerie realm (client + dev users) on first start. --import-realm does

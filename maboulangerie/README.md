@@ -871,7 +871,7 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_pages.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
 | worker_pages.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
 | worker_pages.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
-| worker_pages.image.repository | string | `"mitchou10/maboulangerie/worker-ocr"` | Repository to use for the app. |
+| worker_pages.image.repository | string | `"mitchou10/maboulangerie/worker-pages"` | Repository to use for the app. |
 | worker_pages.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
 
 #### Ingress

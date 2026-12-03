@@ -1,6 +1,6 @@
 [project]
 name = "worker-vlm"
-version = "0.0.0"
+version = "0.2.0"
 description = "Maboulangerie VLM worker (Celery): formulas, tables, charts and images read by a vision language model through the OpenAI API"
 readme = "README.md"
 requires-python = ">=3.12"

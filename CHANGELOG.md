@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.13.0](https://github.com/mitchou10/Maboulangerie/compare/v0.12.0...v0.13.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the vlm worker ([9c7b834](https://github.com/mitchou10/Maboulangerie/commit/9c7b834c75f6f470d0e43f827a5ffa75de02182e))
+* **worker:** read formulas, tables, charts and images with a vlm ([5a93911](https://github.com/mitchou10/Maboulangerie/commit/5a93911020b4f83763d46c13765482b2a845634f))
+
+
+### Dependencies
+
+* **compose:** add the vlm worker ([5a00a9c](https://github.com/mitchou10/Maboulangerie/commit/5a00a9c3d6df478b5cae13484063f650d14b8cb5))
+
 ## [0.12.0](https://github.com/mitchou10/Maboulangerie/compare/v0.11.0...v0.12.0) (2026-12-03)
 
 

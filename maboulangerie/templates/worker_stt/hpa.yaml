@@ -1,0 +1,36 @@
+{{- if and .Values.enabled .Values.worker_stt.enabled }}
+{{- /* DaemonSet is excluded on purpose: it has no scale subresource, so an HPA targeting one is
+rejected by the API server. `helper.component.validate` already fails on that combination - this
+guard just keeps the template honest if the validation is ever relaxed. */ -}}
+{{- if and .Values.worker_stt.autoscaling.enabled (ne .Values.worker_stt.deploymentType "DaemonSet") }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_stt") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_stt")) | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: {{ .Values.worker_stt.deploymentType }}
+    name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_stt") }}
+  minReplicas: {{ .Values.worker_stt.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.worker_stt.autoscaling.maxReplicas }}
+  metrics:
+  {{- if .Values.worker_stt.autoscaling.targetCPUUtilizationPercentage }}
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.worker_stt.autoscaling.targetCPUUtilizationPercentage }}
+  {{- end }}
+  {{- if .Values.worker_stt.autoscaling.targetMemoryUtilizationPercentage }}
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.worker_stt.autoscaling.targetMemoryUtilizationPercentage }}
+  {{- end }}
+{{- end }}
+{{- end }}

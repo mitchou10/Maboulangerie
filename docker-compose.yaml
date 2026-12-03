@@ -139,7 +139,7 @@ services:
   # http://localhost:9001). Its credentials are the usual AWS_ variables, the same ones the workers
   # use to reach it. The defaults are for development only: change them anywhere else.
   rustfs:
-    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm"]
+    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm", "stt"]
     image: rustfs/rustfs:latest
     environment:
       RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-rustfsadmin}
@@ -157,7 +157,7 @@ services:
 
   # Creates the bucket in RustFS once it answers, then exits.
   rustfs-init:
-    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm"]
+    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm", "stt"]
     image: amazon/aws-cli:latest
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -369,6 +369,36 @@ services:
       VLM_MODEL: ${VLM_MODEL:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    depends_on:
+      redis:
+        condition: service_healthy
+      rustfs-init:
+        condition: service_completed_successfully
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
+  # The stt worker (Celery, on Redis): transcribes audio files to text with Whistle, a 16.9 MB speech model
+  # (English, German, French, Spanish, Italian, Dutch, Polish) that runs in the worker, on the CPU: nothing
+  # leaves the platform. The engine and the weights are in the image. Not started by default: it needs a
+  # worker key (see worker-ocr), put in .env as MABOULANGERIE_API_KEY. It uses the RustFS above; to use
+  # another S3, set S3_ENDPOINT_URL, S3_BUCKET and the AWS_ variables in .env. Then:
+  #   docker compose --profile stt up -d --build
+  worker-stt:
+    profiles: ["stt"]
+    build:
+      context: .
+      dockerfile: worker/stt/Dockerfile
+    environment:
+      MABOULANGERIE_URL: http://backend:8000
+      MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      S3_BUCKET: ${S3_BUCKET:-maboulangerie}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://rustfs:9000}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-rustfsadmin}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
     depends_on:
       redis:
         condition: service_healthy

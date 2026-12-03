@@ -1,6 +1,6 @@
 [project]
 name = "maboulangerie-sdk"
-version = "0.1.0"
+version = "0.2.0"
 description = "SDK for Maboulangerie workers: registers a service instance and keeps it alive"
 readme = "README.md"
 requires-python = ">=3.12"

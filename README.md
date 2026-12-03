@@ -7,6 +7,7 @@ Application de gestion de boulangerie, découpée en trois services indépendant
 - **`sdk/`** — SDK Python à installer dans un worker : il l'enregistre auprès du backend et envoie son heartbeat (voir [sdk/README.md](sdk/README.md)).
 - **`worker/ocr/`** — worker asynchrone [Celery](https://docs.celeryq.dev) (Python/uv) : OCR avec les modèles PaddleOCR exécutés par ONNX Runtime.
 - **`worker/pages/`** — worker Celery qui rend les pages d'un document S3 en JPEG avec [LiteParse](https://developers.llamaindex.ai/liteparse/).
+- **`worker/anonymiser/`** — worker Celery qui anonymise une image : zones floutées, masquées par une couleur ou remplacées par un texte, résultat enregistré dans un dossier `anonymised` à côté de l'original.
 - **`worker/layout/`** — worker Celery qui analyse la mise en page d'une image (titres, textes, tableaux, figures…) avec le modèle PP-StructureV3 de PaddleOCR exécuté par ONNX Runtime.
 - **`worker/entities/`** — worker Celery qui extrait des entités (numéro de facture, montant, date…) de l'OCR d'un document avec GLiNER2, et rend les boîtes OCR concernées.
 
@@ -39,7 +40,7 @@ docker compose up --build
 
 Le pipeline s'appuie sur les workflows réutilisables de [dnum-mi/fabnum-cicd](https://github.com/dnum-mi/fabnum-cicd) :
 
-- **CI** (`.github/workflows/ci.yml`, sur chaque pull request) : détection des dossiers modifiés (`frontend`, `backend`, `worker/ocr`, `worker/pages`, `worker/layout`, `worker/entities`), lint des commits, lint et tests de chaque service impacté, scans de sécurité (Gitleaks, Trivy), build des images Docker modifiées et scan de ces images.
+- **CI** (`.github/workflows/ci.yml`, sur chaque pull request) : détection des dossiers modifiés (`frontend`, `backend`, `worker/ocr`, `worker/pages`, `worker/layout`, `worker/entities`, `worker/anonymiser`), lint des commits, lint et tests de chaque service impacté, scans de sécurité (Gitleaks, Trivy), build des images Docker modifiées et scan de ces images.
 - **CD** (`.github/workflows/cd.yml`, sur push vers `dev`/`main`) : release automatisée par service via [release-please](https://github.com/googleapis/release-please), build et publication des images sur GHCR, synchronisation de `dev` avec `main` après une release.
 - **Nettoyage** (`.github/workflows/clean-cache.yml`, quotidien) : purge des caches GitHub Actions et des images GHCR des pull requests fermées.
 
@@ -48,7 +49,7 @@ Le pipeline s'appuie sur les workflows réutilisables de [dnum-mi/fabnum-cicd](h
 Chaque service est versionné indépendamment (comme dans [CeleryPilot](https://github.com/mitchou10/CeleryPilot)) :
 
 - une release globale `vX.Y.Z` (`CHANGELOG.md`) ;
-- une release par service : `backend-vX.Y.Z` (`backend/CHANGELOG.md`), `frontend-vX.Y.Z` (`frontend/CHANGELOG.md`), `worker-ocr-vX.Y.Z` (`worker/ocr/CHANGELOG.md`), `worker-pages-vX.Y.Z` (`worker/pages/CHANGELOG.md`), `worker-layout-vX.Y.Z` (`worker/layout/CHANGELOG.md`), `worker-entities-vX.Y.Z` (`worker/entities/CHANGELOG.md`).
+- une release par service : `backend-vX.Y.Z` (`backend/CHANGELOG.md`), `frontend-vX.Y.Z` (`frontend/CHANGELOG.md`), `worker-ocr-vX.Y.Z` (`worker/ocr/CHANGELOG.md`), `worker-pages-vX.Y.Z` (`worker/pages/CHANGELOG.md`), `worker-layout-vX.Y.Z` (`worker/layout/CHANGELOG.md`), `worker-entities-vX.Y.Z` (`worker/entities/CHANGELOG.md`), `worker-anonymiser-vX.Y.Z` (`worker/anonymiser/CHANGELOG.md`).
 
 Seuls les services réellement modifiés depuis leur dernière release sont bumpés ; les images Docker sont en revanche toujours reconstruites ensemble et taguées avec la version globale, pour qu'un déploiement référence toujours un ensemble cohérent.
 

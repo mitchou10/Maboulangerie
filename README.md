@@ -4,7 +4,7 @@ Application de gestion de boulangerie, découpée en trois services indépendant
 
 - **`frontend/`** — interface web en [Vue 3](https://vuejs.org) + [DSFR](https://www.systeme-de-design.gouv.fr/) (`@gouvfr/dsfr` / `@gouvminint/vue-dsfr`), servie en production par Nginx.
 - **`backend/`** — API en [FastAPI](https://fastapi.tiangolo.com) (Python, géré avec [uv](https://docs.astral.sh/uv/)).
-- **`sdk/`** — SDK Python à installer dans un worker : il l'enregistre auprès du backend et envoie son heartbeat (voir [sdk/README.md](sdk/README.md)).
+- **`sdk/`** — SDK Python à installer dans un worker : il l'enregistre auprès du backend et envoie son heartbeat. Il contient aussi `maboulangerie_sdk.client`, un client pour les applications qui lancent une tâche et lisent son résultat avec une clé d'API `mbc_…` (voir [sdk/README.md](sdk/README.md)).
 - **`worker/ocr/`** — worker asynchrone [Celery](https://docs.celeryq.dev) (Python/uv) : OCR avec les modèles PaddleOCR exécutés par ONNX Runtime.
 - **`worker/pages/`** — worker Celery qui rend les pages d'un document S3 en JPEG avec [LiteParse](https://developers.llamaindex.ai/liteparse/).
 - **`worker/vlm/`** — worker Celery qui fait lire des formules (LaTeX), des tableaux (HTML), des graphiques et des images (descriptions) par un modèle de vision, via l'API OpenAI (OpenAI, vLLM, Ollama…).

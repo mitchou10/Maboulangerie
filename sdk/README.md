@@ -126,6 +126,51 @@ worker.run()  # s'enregistre, consomme la queue, bloque jusqu'à `worker.stop()`
   queue pour être retenté. Un worker traite une tâche à la fois (`prefetch_count=1`).
 - Un service garde le type avec lequel il s'est enregistré (409 sinon).
 
+## Utiliser un service
+
+Une application qui **utilise** Maboulangerie (et non un worker) lance une tâche et lit son résultat
+avec `MaboulangerieClient`, ou `AsyncMaboulangerieClient` (mêmes méthodes, à `await`). Elle s'identifie
+avec une **clé d'API** `mbc_...` (la même que pour le serveur MCP ; à ne pas confondre avec la clé de
+worker `mbk_...`) :
+
+```
+MABOULANGERIE_URL=https://maboulangerie.example.com
+MABOULANGERIE_CLIENT_API_KEY=mbc_...   # ou MaboulangerieClient(url=..., api_key=..., timeout=...)
+```
+
+```python
+from maboulangerie_sdk.client import MaboulangerieClient
+
+with MaboulangerieClient() as client:
+    result = client.run("OCR", "ocr", {"s3_key": "pages/1.jpg"}, {"threshold": 0.5})
+    print(result["bboxes"])
+```
+
+| Méthode | Rôle |
+| --- | --- |
+| `list_services()`, `get_service(nom ou id)` | Les services accessibles avec la clé, et le contrat de leurs tâches. Un nom est résolu en id (mis en cache le temps du client). |
+| `run_task(service, task, input, params=None)` | Crée la tâche et la rend sans attendre (`Task`, avec son `id`). |
+| `get_task(id)`, `get_logs(id)`, `list_tasks(service=, task_name=, status=)` | État, journaux et liste des tâches de l'appelant (celles de son groupe pour une clé de groupe). |
+| `wait(task, timeout, poll_interval)` | Interroge (intervalle croissant, 0,5 s à 5 s) jusqu'à la fin de la tâche. |
+| `run(service, task, input, params=None, timeout=...)` | `run_task` puis `wait` : la sortie, ou une exception. |
+
+Les erreurs se distinguent par leur type (toutes héritent de `MaboulangerieError`), sans lire le
+message :
+
+| Exception | Cas |
+| --- | --- |
+| `AuthenticationError` (401), `PermissionDeniedError` (403), `RateLimitedError` (429) | Clé refusée, droits, limites du groupe |
+| `ServiceNotFoundError`, `TaskNotFoundError` (404) | Service, tâche ou id inconnus (ou qui ne sont pas à l'appelant) |
+| `InvalidInputError` (422) | Entrée ou paramètres hors contrat ; `.detail` dit où |
+| `ServiceWithoutQueueError` (409), `QueueUnavailableError` (503) | Aucun worker enregistré ; file indisponible |
+| `TaskFailedError` | La tâche a échoué : `str(erreur)` est son message, `.task` son état |
+| `TaskTimeoutError` | Délai dépassé ; la tâche continue : `client.get_task(erreur.task.id)` |
+| `BackendUnreachableError` | Réseau, une fois les réessais épuisés |
+
+Les **lectures** sont retentées (3 essais) sur les erreurs réseau et les 502/503/504 ; la **création
+d'une tâche ne l'est jamais** (elle ne serait pas idempotente) : en cas d'échec, c'est à l'appelant de
+décider.
+
 ## Comportement
 
 - **Un service possède sa queue.** Le worker déclare la queue qu'il consomme ; une queue n'appartient

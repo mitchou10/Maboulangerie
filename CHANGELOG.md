@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/mitchou10/Maboulangerie/compare/v0.5.0...v0.6.0) (2026-12-03)
+
+
+### Features
+
+* **chart:** deploy the pages worker ([38f9c58](https://github.com/mitchou10/Maboulangerie/commit/38f9c58221e6448a71c5b77de7262f5a21619399))
+* **worker:** pages worker rendering documents as JPEG ([811cfe2](https://github.com/mitchou10/Maboulangerie/commit/811cfe232388b116c800896f0e28d1e788d08132))
+
+
+### Bug Fixes
+
+* **ci:** add the pages worker jobs without breaking the worker-ocr ones ([9d6beaa](https://github.com/mitchou10/Maboulangerie/commit/9d6beaa0f88b1ed12625738f647857d39c8be61d))
+
+
+### Code Refactoring
+
+* **worker:** run the pages worker with Celery ([81572e3](https://github.com/mitchou10/Maboulangerie/commit/81572e3dae8128a229fd468e1e617021936057fe))
+
 ## [0.5.0](https://github.com/mitchou10/Maboulangerie/compare/v0.4.1...v0.5.0) (2026-12-02)
 
 

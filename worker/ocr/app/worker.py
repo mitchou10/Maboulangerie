@@ -1,8 +1,8 @@
 """Maboulangerie OCR worker entry point.
 
 A Celery application that reads an image stored on S3 with PaddleOCR models (ONNX Runtime): a task
-takes an S3 key and a threshold and returns the boxes and the text of the page, reporting its
-logs to the backend through the SDK.
+takes the S3 key of an image and a threshold and returns the key and the boxes with their text,
+reporting its logs to the backend through the SDK.
 
 Environment: S3_BUCKET (required), S3_ENDPOINT_URL (for RustFS, MinIO and the like) and the usual
 AWS credentials (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION), CELERY_BROKER_URL and
@@ -47,7 +47,7 @@ def s3_client():
 @task_handler(
     app,
     "ocr",
-    description="Reads an image and returns the boxes and the text of the page.",
+    description="Reads an image and returns its S3 key and the boxes with their text.",
     input_schema=INPUT_SCHEMA,
     params_schema=PARAMS_SCHEMA,
     output_schema=OUTPUT_SCHEMA,
@@ -57,8 +57,7 @@ def ocr(task: TaskContext) -> dict:
     threshold = task.params.get("threshold", 0.5)
     task.info(f"Reading {s3_key} (threshold {threshold})")
     result = run_ocr(s3_client(), os.environ["S3_BUCKET"], s3_key, threshold)
-    boxes = len(result["pages"][0]["bboxes"])
-    task.info(f"Done: {boxes} box(es) kept")
+    task.info(f"Done: {len(result['bboxes'])} box(es) kept")
     return result
 
 

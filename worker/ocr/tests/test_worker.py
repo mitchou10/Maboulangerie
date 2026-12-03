@@ -29,5 +29,6 @@ def test_the_handler_logs_and_returns_the_boxes_of_the_page(monkeypatch) -> None
 
     result = worker.ocr(Task())
 
-    assert [box["text"] for box in result["pages"][0]["bboxes"]] == ["Facture 2026-0042"]
+    assert result["s3_key"] == "a.png"
+    assert [box["text"] for box in result["bboxes"]] == ["Facture 2026-0042"]
     assert "a.png" in sent[0] and sent[-1] == "Done: 1 box(es) kept"

@@ -44,25 +44,25 @@ def test_it_reads_the_text_of_an_image_and_satisfies_the_output_schema() -> None
     jsonschema.validate(result, OUTPUT_SCHEMA)
     # The result goes to the backend as JSON: no numpy numbers in it.
     assert json.loads(json.dumps(result)) == result
-    [page] = result["pages"]
-    assert page["page"] == 1
+    assert result["s3_key"] == "scans/invoice.png"
+    boxes = result["bboxes"]
     # In reading order, and relative to the image.
-    assert [box["text"] for box in page["bboxes"]] == ["Facture 2026-0042", "Total: 128,50 EUR"]
-    for box in page["bboxes"]:
+    assert [box["text"] for box in boxes] == ["Facture 2026-0042", "Total: 128,50 EUR"]
+    for box in boxes:
         assert 0 <= box["x"] <= 1 and 0 <= box["y"] <= 1
         assert box["x"] + box["width"] <= 1 and box["y"] + box["height"] <= 1
         assert box["score"] > 0.5
-    assert page["bboxes"][0]["y"] < page["bboxes"][1]["y"]
+    assert boxes[0]["y"] < boxes[1]["y"]
 
 
 def test_the_threshold_filters_the_boxes() -> None:
     s3 = FakeS3(png("Facture 2026-0042"))
-    assert run_ocr(s3, "b", "a.png", 0)["pages"][0]["bboxes"]
-    assert run_ocr(s3, "b", "a.png", 1.0)["pages"][0]["bboxes"] == []
+    assert run_ocr(s3, "b", "a.png", 0)["bboxes"]
+    assert run_ocr(s3, "b", "a.png", 1.0)["bboxes"] == []
 
 
 def test_an_image_without_text_gives_no_boxes() -> None:
-    assert run_ocr(FakeS3(png()), "b", "blank.png")["pages"] == [{"page": 1, "bboxes": []}]
+    assert run_ocr(FakeS3(png()), "b", "blank.png") == {"s3_key": "blank.png", "bboxes": []}
 
 
 def test_something_that_is_not_an_image_fails() -> None:

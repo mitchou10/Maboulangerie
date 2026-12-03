@@ -4,9 +4,9 @@ Takes the S3 key of an image (a scan, a photo, or a page rendered by the pages w
 confidence threshold, and returns the text boxes found on it. The models ship with the `rapidocr`
 wheel, so nothing is downloaded when the worker starts.
 
-The result keeps the shape of the former simulated OCR (`pages`, each with its `bboxes`), with a
-`text` added to each box. An image is one page: `page` is always 1. Boxes are relative to the image
-(0 to 1); PaddleOCR gives quadrilaterals, reduced here to their bounding rectangle.
+The result is the S3 key of the image and its boxes, each with its text and its score. Boxes are
+relative to the image (0 to 1); PaddleOCR gives quadrilaterals, reduced here to their bounding
+rectangle.
 """
 
 import io
@@ -42,7 +42,7 @@ PARAMS_SCHEMA = {
 _BBOX = {
     "type": "object",
     "properties": {
-        # Relative to the page: 0 to 1.
+        # Relative to the image: 0 to 1.
         "x": {"type": "number"},
         "y": {"type": "number"},
         "width": {"type": "number"},
@@ -56,19 +56,10 @@ _BBOX = {
 OUTPUT_SCHEMA = {
     "type": "object",
     "properties": {
-        "pages": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "page": {"type": "integer", "minimum": 1},
-                    "bboxes": {"type": "array", "items": _BBOX},
-                },
-                "required": ["page", "bboxes"],
-            },
-        }
+        "s3_key": {"type": "string", "description": "The image that was read"},
+        "bboxes": {"type": "array", "items": _BBOX},
     },
-    "required": ["pages"],
+    "required": ["s3_key", "bboxes"],
 }
 
 
@@ -128,4 +119,4 @@ def run_ocr(
     # Nothing found: the engine gives no boxes at all (None), not empty lists.
     quads = [] if found.boxes is None else found.boxes
     boxes = to_boxes(rgb.size, quads, found.txts or (), found.scores or (), threshold)
-    return {"pages": [{"page": 1, "bboxes": boxes}]}
+    return {"s3_key": s3_key, "bboxes": boxes}

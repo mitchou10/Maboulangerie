@@ -7,16 +7,15 @@ téléchargé au démarrage, et le framework Paddle n'est pas nécessaire. Ils l
 
 **Tâche `ocr`** : prend `{"s3_key": "dossier/page.jpg"}` (une **image** : JPEG, PNG… par exemple une page rendue par
 le worker pages), paramètre optionnel `threshold` (confiance minimale d'une boîte, 0,5 par défaut). Une clé qui n'est
-pas une image lisible fait échouer la tâche. La sortie :
+pas une image lisible fait échouer la tâche. La sortie est la clé de l'image et les résultats de l'OCR :
 
 ```json
-{"pages": [{"page": 1, "bboxes": [
+{"s3_key": "dossier/page.jpg", "bboxes": [
   {"x": 0.035, "y": 0.18, "width": 0.345, "height": 0.14, "score": 0.9998, "text": "Facture 2026-0042"}
-]}]}
+]}
 ```
 
-Une image est une page : `page` vaut toujours 1. Les boîtes sont relatives à l'image (0 à 1), en ordre de lecture
-(de haut en bas, puis de gauche à droite). PaddleOCR rend des quadrilatères, ramenés à leur rectangle englobant.
+Les boîtes sont relatives à l'image (0 à 1), en ordre de lecture (de haut en bas, puis de gauche à droite). PaddleOCR rend des quadrilatères, ramenés à leur rectangle englobant.
 
 ## Configuration
 

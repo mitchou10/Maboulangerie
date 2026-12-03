@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_pages.enabled }}
+{{- if eq .Values.worker_pages.deploymentType "Deployment" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_pages") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_pages")) | nindent 4 }}
+spec:
+  {{- if not .Values.worker_pages.autoscaling.enabled }}
+  replicas: {{ .Values.worker_pages.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_pages.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_pages") | nindent 6 }}
+  strategy:
+    type: {{ .Values.worker_pages.strategy.type }}
+    {{- if eq .Values.worker_pages.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxUnavailable: {{ .Values.worker_pages.strategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.worker_pages.strategy.rollingUpdate.maxSurge }}
+    {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_pages" "component" .Values.worker_pages) | nindent 4 }}
+{{- end }}
+{{- end }}

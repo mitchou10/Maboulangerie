@@ -8,6 +8,7 @@ name: CD
 #                                   worker-pages-vX.Y.Z (worker/pages/CHANGELOG.md)
 #                                   worker-layout-vX.Y.Z (worker/layout/CHANGELOG.md)
 #                                   worker-entities-vX.Y.Z (worker/entities/CHANGELOG.md)
+#                                   worker-anonymiser-vX.Y.Z (worker/anonymiser/CHANGELOG.md)
 # Only the services that changed since their last release are bumped, each with its own
 # CHANGELOG/tag/version - but the three Docker images are always rebuilt together and tagged
 # with the global version, so a deployment always references one coherent set of images.
@@ -128,6 +129,9 @@ jobs:
           - name: worker-entities
             context: .
             dockerfile: worker/entities/Dockerfile
+          - name: worker-anonymiser
+            context: .
+            dockerfile: worker/anonymiser/Dockerfile
     with:
       IMAGE_NAME: ${{ needs.expose-vars.outputs.IMAGE_BASE }}/${{ matrix.service.name }}
       IMAGE_TAG: ${{ needs.release.outputs.version }}
@@ -162,7 +166,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [frontend, backend, worker-ocr, worker-pages, worker-layout, worker-entities]
+        service: [frontend, backend, worker-ocr, worker-pages, worker-layout, worker-entities, worker-anonymiser]
     with:
       IMAGE: ${{ needs.expose-vars.outputs.IMAGE_BASE }}/${{ matrix.service }}:${{ needs.release.outputs.version }}
       FORMAT: table

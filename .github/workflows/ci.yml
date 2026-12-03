@@ -37,6 +37,7 @@ jobs:
       worker_ocr: ${{ steps.filter.outputs.worker_ocr }}
       worker_pages: ${{ steps.filter.outputs.worker_pages }}
       worker_layout: ${{ steps.filter.outputs.worker_layout }}
+      worker_entities: ${{ steps.filter.outputs.worker_entities }}
       ci: ${{ steps.filter.outputs.ci }}
       helm: ${{ steps.filter.outputs.helm }}
       services: ${{ steps.services.outputs.services }}
@@ -62,6 +63,9 @@ jobs:
             worker_layout:
               - 'worker/layout/**'
               - 'sdk/**'
+            worker_entities:
+              - 'worker/entities/**'
+              - 'sdk/**'
             ci:
               - '.github/workflows/**'
             helm:
@@ -76,6 +80,7 @@ jobs:
           WORKER_OCR: ${{ steps.filter.outputs.worker_ocr }}
           WORKER_PAGES: ${{ steps.filter.outputs.worker_pages }}
           WORKER_LAYOUT: ${{ steps.filter.outputs.worker_layout }}
+          WORKER_ENTITIES: ${{ steps.filter.outputs.worker_entities }}
           CI: ${{ steps.filter.outputs.ci }}
         run: |
           set -euo pipefail
@@ -97,6 +102,9 @@ jobs:
           fi
           if [ "$WORKER_LAYOUT" = "true" ] || [ "$CI" = "true" ]; then
             add '{"name":"worker-layout","context":".","dockerfile":"worker/layout/Dockerfile","target":"runtime"}'
+          fi
+          if [ "$WORKER_ENTITIES" = "true" ] || [ "$CI" = "true" ]; then
+            add '{"name":"worker-entities","context":".","dockerfile":"worker/entities/Dockerfile","target":"runtime"}'
           fi
 
           echo "Images to build: $SERVICES"
@@ -149,7 +157,7 @@ jobs:
     uses: ./.github/workflows/lint.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 
@@ -157,7 +165,7 @@ jobs:
     uses: ./.github/workflows/unit-tests.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 

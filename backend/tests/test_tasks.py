@@ -70,9 +70,17 @@ async def _service(client: httpx.AsyncClient, *, schemas: bool = True) -> dict:
     assert (
         await client.post("/api/registry/register", json=body, headers=headers)
     ).status_code == 200
-    page = (await client.get("/api/admin/services", params={"limit": 100})).json()
-    service = next(s for s in page["items"] if s["name"] == name)
-    return {**service, "headers": headers}
+    # The database of the tests keeps what earlier tests registered: look through every page.
+    offset = 0
+    while True:
+        page = (
+            await client.get("/api/admin/services", params={"limit": 100, "offset": offset})
+        ).json()
+        found = [s for s in page["items"] if s["name"] == name]
+        if found:
+            return {**found[0], "headers": headers}
+        offset += 100
+        assert offset < page["total"], f"{name} is not listed"
 
 
 async def _member_of_a_group_with(client: httpx.AsyncClient, service: dict) -> str:

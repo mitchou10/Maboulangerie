@@ -3,8 +3,8 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import email_index
@@ -15,7 +15,7 @@ from app.core.service_stats import service_stats_statement, status_of
 from app.core.service_tasks import definitions_of
 from app.db import get_db
 from app.models.group import Group, UserGroup
-from app.models.service import GroupService
+from app.models.service import GroupService, ServiceTask
 from app.models.service import Service as ServiceModel
 from app.schemas.services import MyServiceRead, Service
 
@@ -37,22 +37,33 @@ async def list_services(db: DbSession) -> list[Service]:
     return [Service(name=row.name, description=row.description) for row in result.all()]
 
 
-@router.get(
-    "/services/mine",
-    summary="Services the caller may use, through the groups they belong to",
-    response_model=Page[MyServiceRead],
-)
-async def list_my_services(
-    user: Annotated[RequestContext, Depends(get_current_user)], db: DbSession, page: PaginationDep
-) -> Page[MyServiceRead]:
-    stmt = (
-        service_stats_statement()
-        .where(ServiceModel.id.in_(accessible_service_ids(user)))
-        .order_by(ServiceModel.name, ServiceModel.id)
-    )
-    rows, total = await paginate(db, stmt, page)
+def _like(text: str) -> str:
+    """The text as a LIKE pattern for 'contains it', with its own % and _ taken literally."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
 
-    # Which of the caller's groups give access to each service of this page.
+
+def _matching(text: str):
+    """Services whose name or description, or the name or description of one of their tasks,
+    contains `text` (any case)."""
+    pattern = _like(text.strip())
+    in_a_task = select(ServiceTask.service_id).where(
+        or_(
+            ServiceTask.name.ilike(pattern, escape="\\"),
+            ServiceTask.description.ilike(pattern, escape="\\"),
+        )
+    )
+    return or_(
+        ServiceModel.name.ilike(pattern, escape="\\"),
+        ServiceModel.description.ilike(pattern, escape="\\"),
+        ServiceModel.id.in_(in_a_task),
+    )
+
+
+async def _read_my_services(db: AsyncSession, user: RequestContext, rows) -> list[MyServiceRead]:
+    """The rows of `service_stats_statement` as what the caller sees of them: status, tasks, and
+    which of their groups give them access."""
+    # Which of the caller's groups give access to each service.
     group_names: dict = {row.Service.id: [] for row in rows}
     if rows:
         links_stmt = (
@@ -72,7 +83,7 @@ async def list_my_services(
             group_names[service_id].append(name)
 
     tasks = await definitions_of(db, [row.Service.id for row in rows])
-    items = [
+    return [
         MyServiceRead(
             id=row.Service.id,
             name=row.Service.name,
@@ -84,4 +95,52 @@ async def list_my_services(
         )
         for row in rows
     ]
+
+
+@router.get(
+    "/services/mine",
+    summary="Services the caller may use, through the groups they belong to",
+    response_model=Page[MyServiceRead],
+)
+async def list_my_services(
+    user: Annotated[RequestContext, Depends(get_current_user)],
+    db: DbSession,
+    page: PaginationDep,
+    q: Annotated[
+        str | None,
+        Query(
+            min_length=1,
+            max_length=100,
+            description="Only the services whose name or description, or that of one of their "
+            "tasks, contains this text",
+        ),
+    ] = None,
+) -> Page[MyServiceRead]:
+    stmt = (
+        service_stats_statement()
+        .where(ServiceModel.id.in_(accessible_service_ids(user)))
+        .order_by(ServiceModel.name, ServiceModel.id)
+    )
+    if q:
+        stmt = stmt.where(_matching(q))
+    rows, total = await paginate(db, stmt, page)
+    items = await _read_my_services(db, user, rows)
     return Page(items=items, total=total, limit=page.limit, offset=page.offset)
+
+
+@router.get(
+    "/services/mine/{service_id}",
+    summary="One of the services the caller may use, with the contract of its tasks",
+    response_model=MyServiceRead,
+)
+async def get_my_service(
+    service_id: UUID, user: Annotated[RequestContext, Depends(get_current_user)], db: DbSession
+) -> MyServiceRead:
+    stmt = service_stats_statement().where(
+        ServiceModel.id == service_id, ServiceModel.id.in_(accessible_service_ids(user))
+    )
+    rows = (await db.execute(stmt)).all()
+    if not rows:
+        # Same answer for "doesn't exist" and "not yours": ids reveal nothing.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Service not found")
+    return (await _read_my_services(db, user, rows))[0]

@@ -21,6 +21,7 @@ updates:
       - /backend
       - /worker/ocr
       - /worker/pages
+      - /worker/layout
     target-branch: dev
     schedule:
       interval: weekly
@@ -35,6 +36,7 @@ updates:
       - /backend
       - /worker/ocr
       - /worker/pages
+      - /worker/layout
     target-branch: dev
     schedule:
       interval: weekly

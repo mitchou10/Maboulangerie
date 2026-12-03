@@ -76,7 +76,7 @@ jobs:
       fail-fast: false
       matrix:
         pr: ${{ fromJSON(needs.list-closed-prs.outputs.prs) }}
-        service: [frontend, backend, worker-ocr, worker-pages]
+        service: [frontend, backend, worker-ocr, worker-pages, worker-layout]
     with:
       IMAGE: ${{ needs.list-closed-prs.outputs.image-base }}/${{ matrix.service }}:pr-${{ matrix.pr.number }}
 
@@ -89,7 +89,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [frontend, backend, worker-ocr, worker-pages]
+        service: [frontend, backend, worker-ocr, worker-pages, worker-layout]
     with:
       IMAGE: ${{ needs.list-closed-prs.outputs.image-base }}/${{ matrix.service }}
       CLEAN_TAGGED: false

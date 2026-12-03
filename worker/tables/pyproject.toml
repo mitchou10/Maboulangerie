@@ -1,0 +1,50 @@
+[project]
+name = "worker-tables"
+version = "0.0.0"
+description = "Maboulangerie tables worker (Celery): recognises the tables of a layout analysis with SLANet+ and PP-OCR run with ONNX Runtime"
+readme = "README.md"
+# onnxruntime has no wheel for Python 3.15 yet.
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "boto3>=1.35",
+    "celery[redis]>=5.4",
+    "maboulangerie-sdk",
+    # The headless build: rapid-table asks for opencv-python (with its GUI), which needs libGL and
+    # more system libraries than the slim image has.
+    "opencv-python-headless>=4.5.1.48",
+    "onnxruntime>=1.20",
+    "pillow>=11",
+    # PP-OCR (reads the cells) models converted to ONNX, shipped in the wheel.
+    "rapidocr>=3.10",
+    # The table recognition of PaddleOCR's PP-StructureV3 (SLANet+), converted to ONNX.
+    "rapid-table>=3.0",
+]
+
+[tool.uv]
+exclude-dependencies = ["opencv-python"]
+
+[tool.uv.sources]
+# Not on an index yet: installed from this repository (see the Dockerfile, which builds from the
+# repository root so that ../../sdk is available).
+maboulangerie-sdk = { path = "../../sdk" }
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pytest>=8.3",
+    "jsonschema>=4.26.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

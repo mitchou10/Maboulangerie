@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/mitchou10/Maboulangerie/compare/v0.14.0...v0.15.0) (2026-12-03)
+
+
+### Features
+
+* **sdk:** client Python pour lancer des tâches et lire leur résultat ([#49](https://github.com/mitchou10/Maboulangerie/issues/49)) ([6320387](https://github.com/mitchou10/Maboulangerie/commit/632038734c5f14565ee7da190278144275d6846a))
+
 ## [0.14.0](https://github.com/mitchou10/Maboulangerie/compare/v0.13.0...v0.14.0) (2026-12-03)
 
 

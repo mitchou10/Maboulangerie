@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/mitchou10/Maboulangerie/compare/v0.15.0...v0.16.0) (2026-12-03)
+
+
+### Features
+
+* **worker:** worker stt pour transcrire l'audio avec Whistle ([#53](https://github.com/mitchou10/Maboulangerie/issues/53)) ([c8418a9](https://github.com/mitchou10/Maboulangerie/commit/c8418a939379ed0ef8a74e4f43279a514a683441))
+
 ## [0.15.0](https://github.com/mitchou10/Maboulangerie/compare/v0.14.0...v0.15.0) (2026-12-03)
 
 

@@ -1,8 +1,8 @@
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 TaskStatus = Literal["pending", "running", "succeeded", "failed"]
 LogLevel = Literal["debug", "info", "warning", "error"]
@@ -12,6 +12,53 @@ class TaskCreate(BaseModel):
     # Validated against the service's input_schema / params_schema when it declared them.
     input: dict = Field(default_factory=dict)
     params: dict = Field(default_factory=dict)
+
+
+# A measure is a finite number that is not negative.
+Measure = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class TaskEmissions(BaseModel):
+    """What a worker measured of a task (with CodeCarbon, through the SDK). Only the energy and the
+    CO2 are required: the rest is what the worker could tell, and unknown fields are ignored."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    energy_kwh: Measure
+    emissions_kg: Measure  # kg of CO2 equivalent
+    duration_seconds: Measure | None = None  # as measured by the tracker
+    cpu_energy_kwh: Measure | None = None
+    ram_energy_kwh: Measure | None = None
+    gpu_energy_kwh: Measure | None = None
+    cpu_power_watts: Measure | None = None  # average over the task
+    ram_power_watts: Measure | None = None
+    gpu_power_watts: Measure | None = None
+    cpu_utilisation_percent: Measure | None = None  # average; above 100 with several cores
+    ram_peak_bytes: int | None = Field(default=None, ge=0)
+    # True when the energy is an estimate (the TDP of the processor), not read from a counter.
+    estimated: bool | None = None
+    # The country whose electricity mix gave the CO2.
+    country_iso_code: str | None = Field(default=None, max_length=8)
+    codecarbon_version: str | None = Field(default=None, max_length=40)
+
+
+class TaskEmissionsRead(BaseModel):
+    """The measure of a task as it was kept: null for what the worker did not tell."""
+
+    energy_kwh: float
+    emissions_kg: float
+    duration_seconds: float | None = None
+    cpu_energy_kwh: float | None = None
+    ram_energy_kwh: float | None = None
+    gpu_energy_kwh: float | None = None
+    cpu_power_watts: float | None = None
+    ram_power_watts: float | None = None
+    gpu_power_watts: float | None = None
+    cpu_utilisation_percent: float | None = None
+    ram_peak_bytes: int | None = None
+    estimated: bool | None = None
+    country_iso_code: str | None = None
+    codecarbon_version: str | None = None
 
 
 class TaskSummary(BaseModel):
@@ -29,12 +76,19 @@ class TaskSummary(BaseModel):
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
+    # What the worker measured, null when it did not (not zero: it is not a measure).
+    energy_kwh: float | None = None
+    emissions_kg: float | None = None
+    emissions_estimated: bool | None = None
 
 
 class TaskRead(TaskSummary):
     input: dict | None
     params: dict | None
     output: Any | None
+    # The whole measure (CPU, RAM, GPU...), and the worker that ran the task.
+    emissions: TaskEmissionsRead | None = None
+    worker_instance: str | None = None
 
 
 class TaskLogRead(BaseModel):
@@ -57,6 +111,13 @@ class TaskStart(BaseModel):
     params: dict
 
 
+class TaskTake(BaseModel):
+    """What a worker may tell when it takes a task (the body is optional)."""
+
+    # Its instance id, as registered: kept on the task, to know where it ran.
+    instance_id: str | None = Field(default=None, max_length=200)
+
+
 class TaskProgress(BaseModel):
     progress: int = Field(ge=0, le=100)
     message: str = Field(default="", max_length=1000)
@@ -74,10 +135,15 @@ class TaskLogBatch(BaseModel):
 class TaskComplete(BaseModel):
     # Anything JSON; checked against the service's output_schema when it declared one.
     output: Any = None
+    # See TaskEmissions. Not typed on purpose: a measure that is off is ignored, it must never
+    # keep the task from being completed.
+    emissions: Any = None
 
 
 class TaskFail(BaseModel):
     error: str = Field(min_length=1, max_length=10_000)
+    # A task that fails consumed energy too. See TaskComplete.
+    emissions: Any = None
 
 
 # --- the dashboard -----------------------------------------------------------------------------
@@ -90,6 +156,26 @@ class TaskStatusCounts(BaseModel):
     failed: int = 0
 
 
+class EmissionsStats(BaseModel):
+    """The energy and the CO2 of the tasks that were measured. A task with no measure is not
+    counted as zero: it is left out, and `measured` tells how many were counted."""
+
+    measured: int = 0
+    # Of the measured ones, how many had an estimated energy rather than a read one.
+    estimated: int = 0
+    energy_kwh: float = 0
+    emissions_kg: float = 0
+    cpu_energy_kwh: float = 0
+    ram_energy_kwh: float = 0
+    gpu_energy_kwh: float = 0
+    # Per measured task: null while none was measured.
+    average_energy_kwh: float | None = None
+    average_emissions_kg: float | None = None
+    average_cpu_utilisation_percent: float | None = None
+    p95_ram_peak_bytes: float | None = None
+    max_ram_peak_bytes: int | None = None
+
+
 class TaskDayStats(BaseModel):
     """What was asked on one day (UTC), and how it ended so far."""
 
@@ -97,6 +183,9 @@ class TaskDayStats(BaseModel):
     total: int
     succeeded: int
     failed: int
+    # Of the tasks asked that day that were measured (0 when none).
+    energy_kwh: float = 0
+    emissions_kg: float = 0
 
 
 class ServiceTaskStats(BaseModel):
@@ -108,6 +197,7 @@ class ServiceTaskStats(BaseModel):
     failed: int
     average_duration_seconds: float | None
     p95_duration_seconds: float | None
+    emissions: EmissionsStats = Field(default_factory=EmissionsStats)
 
 
 class TaskKindStats(BaseModel):
@@ -128,6 +218,7 @@ class TaskKindStats(BaseModel):
     p95_duration_seconds: float | None
     max_duration_seconds: float | None
     last_used_at: datetime
+    emissions: EmissionsStats = Field(default_factory=EmissionsStats)
 
 
 class TaskStats(BaseModel):
@@ -140,6 +231,7 @@ class TaskStats(BaseModel):
     # Of the succeeded tasks that have both dates.
     average_duration_seconds: float | None
     p95_duration_seconds: float | None
+    emissions: EmissionsStats = Field(default_factory=EmissionsStats)
     # One entry per day of the period, the oldest first, empty days included.
     timeline: list[TaskDayStats]
     services: list[ServiceTaskStats]

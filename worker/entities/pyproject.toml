@@ -1,6 +1,6 @@
 [project]
 name = "worker-entities"
-version = "0.1.0"
+version = "0.2.0"
 description = "Maboulangerie entities worker (Celery): entity extraction with GLiNER2"
 readme = "README.md"
 # GLiNER2 is tested on Python 3.10 to 3.12, and the CI runs 3.12.

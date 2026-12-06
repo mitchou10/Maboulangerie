@@ -1,6 +1,6 @@
 [project]
 name = "worker-stt"
-version = "0.2.0"
+version = "0.3.0"
 description = "Maboulangerie STT worker (Celery): audio transcribed to text with Whistle, a 16.9 MB speech model (cactus-compute)"
 readme = "README.md"
 requires-python = ">=3.12"

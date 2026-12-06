@@ -1,6 +1,6 @@
 [project]
 name = "worker-tts"
-version = "0.2.0"
+version = "0.3.0"
 description = "Maboulangerie TTS worker (Celery): text turned into speech with Kitten TTS, a 17 MB model that runs on the CPU"
 readme = "README.md"
 requires-python = ">=3.12"

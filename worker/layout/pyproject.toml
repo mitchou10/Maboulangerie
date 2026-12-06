@@ -1,6 +1,6 @@
 [project]
 name = "worker-layout"
-version = "0.2.0"
+version = "0.3.0"
 description = "Maboulangerie layout worker (Celery): PP-StructureV3 layout detection run with ONNX Runtime"
 readme = "README.md"
 # onnxruntime has no wheel for Python 3.15 yet.

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.5.0...backend-v0.6.0) (2026-12-06)
+
+
+### Features
+
+* **backend:** store and expose the energy and the CO2 of each task ([ad6b675](https://github.com/mitchou10/Maboulangerie/commit/ad6b6759f98f8e8d9e2a3baf43743484865ed03c)), closes [#61](https://github.com/mitchou10/Maboulangerie/issues/61)
+
 ## [0.5.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.4.0...backend-v0.5.0) (2026-12-03)
 
 

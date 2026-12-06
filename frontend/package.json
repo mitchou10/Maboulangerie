@@ -14,8 +14,8 @@
   },
   "dependencies": {
     "@gouvfr/dsfr": "^1.15.4",
-    "@gouvminint/vue-dsfr": "^9.0.0",
-    "vue": "^3.5.46",
+    "@gouvminint/vue-dsfr": "^9.2.4",
+    "vue": "^3.5.47",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {

@@ -70,7 +70,12 @@ async def _service(client: httpx.AsyncClient, *, schemas: bool = True) -> dict:
     assert (
         await client.post("/api/registry/register", json=body, headers=headers)
     ).status_code == 200
-    # The database of the tests keeps what earlier tests registered: look through every page.
+    return {**await _listed(client, name), "headers": headers}
+
+
+async def _listed(client: httpx.AsyncClient, name: str) -> dict:
+    """The service called `name` in the administration. The database of the tests keeps what earlier
+    tests registered, and the list is sorted by name (random here): look through every page."""
     offset = 0
     while True:
         page = (
@@ -78,7 +83,7 @@ async def _service(client: httpx.AsyncClient, *, schemas: bool = True) -> dict:
         ).json()
         found = [s for s in page["items"] if s["name"] == name]
         if found:
-            return {**found[0], "headers": headers}
+            return found[0]
         offset += 100
         assert offset < page["total"], f"{name} is not listed"
 
@@ -666,11 +671,7 @@ async def test_the_type_of_the_service_goes_with_the_task_to_the_dispatcher(
         "tasks": [{"name": "read"}],
     }
     await client.post("/api/registry/register", json=body, headers=headers)
-    service = next(
-        s
-        for s in (await client.get("/api/admin/services", params={"limit": 100})).json()["items"]
-        if s["name"] == name
-    )
+    service = await _listed(client, name)
 
     response = await _create(client, service, input={}, params={})
 

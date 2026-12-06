@@ -18,3 +18,8 @@ paths = [
 description = "Helm chart test fixtures: fake Secret manifests used by `ct lint`/`helm template`, never real credentials."
 targetRules = ["kubernetes-secret-yaml"]
 paths = ['''maboulangerie/test-values\.yaml''']
+
+[[allowlists]]
+description = "SHA-256 of the model files that the prompt-guard worker checks (public checksums, not keys)."
+targetRules = ["generic-api-key"]
+paths = ['''worker/prompt-guard/app/model\.py''']

@@ -80,6 +80,25 @@ class TaskSummary(BaseModel):
     energy_kwh: float | None = None
     emissions_kg: float | None = None
     emissions_estimated: bool | None = None
+    # Computed when read: from the creation (the task is handed to the queue right after) to the
+    # real start (the worker called `start`), and from the start to the end. Null until then.
+    wait_seconds: float | None = None
+    run_seconds: float | None = None
+
+
+class TaskQueueInfo(BaseModel):
+    """Where a task that is not finished stands. Approximate: see app.core.task_timing."""
+
+    # For a pending task: its place among the pending tasks of its service (1 = next) and how many
+    # there are. Null once it started.
+    queue_position: int | None = None
+    queue_length: int | None = None
+    # The time left, as a range (typical durations of its type: medians, then p95). Null when the
+    # history of this type is too short or no worker is alive.
+    eta_low_seconds: float | None = None
+    eta_high_seconds: float | None = None
+    # Running for longer than the p95 of its type: no estimate, but worth a look.
+    longer_than_usual: bool = False
 
 
 class TaskRead(TaskSummary):
@@ -89,6 +108,8 @@ class TaskRead(TaskSummary):
     # The whole measure (CPU, RAM, GPU...), and the worker that ran the task.
     emissions: TaskEmissionsRead | None = None
     worker_instance: str | None = None
+    # Only for a task that is pending or running.
+    queue: TaskQueueInfo | None = None
 
 
 class TaskLogRead(BaseModel):
@@ -197,6 +218,10 @@ class ServiceTaskStats(BaseModel):
     failed: int
     average_duration_seconds: float | None
     p95_duration_seconds: float | None
+    # How long its tasks waited before a worker really started them (all that started).
+    average_wait_seconds: float | None = None
+    p95_wait_seconds: float | None = None
+    max_wait_seconds: float | None = None
     emissions: EmissionsStats = Field(default_factory=EmissionsStats)
 
 
@@ -217,6 +242,9 @@ class TaskKindStats(BaseModel):
     average_duration_seconds: float | None
     p95_duration_seconds: float | None
     max_duration_seconds: float | None
+    average_wait_seconds: float | None = None
+    p95_wait_seconds: float | None = None
+    max_wait_seconds: float | None = None
     last_used_at: datetime
     emissions: EmissionsStats = Field(default_factory=EmissionsStats)
 
@@ -237,3 +265,22 @@ class TaskStats(BaseModel):
     services: list[ServiceTaskStats]
     tasks: list[TaskKindStats]
     recent_failures: list[TaskSummary]
+
+
+class QueueRead(BaseModel):
+    """The line of one service, now. Counts of states only: nothing of what the tasks carry, and
+    the totals of the service whoever asked."""
+
+    service_id: UUID
+    service_name: str
+    pending: int
+    running: int
+    # How long the oldest pending task has waited.
+    oldest_pending_age_seconds: float | None
+    # Instances that answer (recent heartbeat), and the tasks they run at once (`concurrency`).
+    workers: int
+    concurrency: int
+    # Looks stuck: tasks wait with no worker alive for a long time, or some run for far longer
+    # than the p95 of their type. Only told, never acted on.
+    stalled: bool
+    stalled_running: int

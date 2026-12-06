@@ -21,19 +21,28 @@ from app.core.pagination import Page, PaginationDep, paginate
 from app.core.rate_limit import enforce_group_rate_limits
 from app.core.registry import now
 from app.core.security.factory import RequestContext, get_current_user
-from app.core.service_access import can_use_service
+from app.core.service_access import accessible_service_ids, can_use_service
 from app.core.service_tasks import find_definition
 from app.core.task_dispatch import Dispatcher
 from app.core.task_emissions import emission_aggregates, emissions_stats, read_emissions
+from app.core.task_timing import (
+    capacities,
+    duration_seconds,
+    estimate_for,
+    queue_states,
+    queue_view,
+)
 from app.db import get_db
 from app.models.service import Service
 from app.models.task import Task, TaskLog, TaskStatus
 from app.schemas.tasks import (
+    QueueRead,
     ServiceTaskStats,
     TaskCreate,
     TaskDayStats,
     TaskKindStats,
     TaskLogRead,
+    TaskQueueInfo,
     TaskRead,
     TaskStats,
     TaskStatusCounts,
@@ -41,6 +50,9 @@ from app.schemas.tasks import (
 )
 
 router = APIRouter(tags=["Tasks"], dependencies=[Depends(enforce_group_rate_limits)])
+
+# More than this many services is not a page of a dashboard.
+QUEUES_LIMIT = 200
 
 CurrentUser = Annotated[RequestContext, Depends(get_current_user)]
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -82,6 +94,8 @@ def to_summary(task: Task, service_name: str) -> dict:
         "energy_kwh": task.energy_kwh,
         "emissions_kg": task.emissions_kg,
         "emissions_estimated": task.emissions_estimated,
+        "wait_seconds": duration_seconds(task.created_at, task.started_at),
+        "run_seconds": duration_seconds(task.started_at, task.finished_at),
     }
 
 
@@ -292,6 +306,14 @@ async def task_stats(
         )
 
     p95_sql = func.percentile_cont(0.95).within_group(duration).filter(finished_ok)
+    # The wait: from the creation to the real start, for every task that started (whatever its end).
+    wait = func.extract("epoch", Task.started_at - Task.created_at)
+    started = Task.started_at.is_not(None)
+    wait_columns = [
+        func.avg(wait).filter(started).label("wait_average"),
+        func.percentile_cont(0.95).within_group(wait).filter(started).label("wait_p95"),
+        func.max(wait).filter(started).label("wait_max"),
+    ]
     succeeded_n = func.count(Task.id).filter(Task.status == "succeeded")
     failed_n = func.count(Task.id).filter(Task.status == "failed")
     services = [
@@ -304,6 +326,9 @@ async def task_stats(
             failed=row.failed,
             average_duration_seconds=row.average,
             p95_duration_seconds=row.p95,
+            average_wait_seconds=row.wait_average,
+            p95_wait_seconds=row.wait_p95,
+            max_wait_seconds=row.wait_max,
             emissions=emissions_stats(row),
         )
         for row in (
@@ -317,6 +342,7 @@ async def task_stats(
                     failed_n.label("failed"),
                     func.avg(duration).filter(finished_ok).label("average"),
                     p95_sql.label("p95"),
+                    *wait_columns,
                     *emission_aggregates(),
                 )
                 .join(Task, Task.service_id == Service.id)
@@ -342,6 +368,9 @@ async def task_stats(
             average_duration_seconds=row.average,
             p95_duration_seconds=row.p95,
             max_duration_seconds=row.longest,
+            average_wait_seconds=row.wait_average,
+            p95_wait_seconds=row.wait_p95,
+            max_wait_seconds=row.wait_max,
             last_used_at=row.last_used,
             emissions=emissions_stats(row),
         )
@@ -358,6 +387,7 @@ async def task_stats(
                     p95_sql.label("p95"),
                     func.max(duration).filter(finished_ok).label("longest"),
                     func.max(Task.created_at).label("last_used"),
+                    *wait_columns,
                     *emission_aggregates(),
                 )
                 .join(Task, Task.service_id == Service.id)
@@ -393,9 +423,55 @@ async def task_stats(
     )
 
 
+@router.get("/queues", response_model=list[QueueRead])
+async def list_queues(
+    user: CurrentUser,
+    db: DbSession,
+    service_id: Annotated[UUID | None, Query(description="Only this service")] = None,
+) -> list[QueueRead]:
+    """The line of each service the caller may use, now: how many tasks wait and run, how long the
+    oldest has waited, how many workers answer and how many tasks they run at once, and whether
+    something looks stuck. A platform admin sees every service. The counts are the service's, not
+    only the caller's (a queue is shared); they are states, never what a task carries."""
+    stmt = select(Service.id, Service.name).order_by(Service.name, Service.id).limit(QUEUES_LIMIT)
+    if service_id:
+        stmt = stmt.where(Service.id == service_id)
+    if not user.is_admin:
+        stmt = stmt.where(Service.id.in_(accessible_service_ids(user)))
+    services = (await db.execute(stmt)).all()
+    ids = [row.id for row in services]
+    states = await queue_states(db, ids)
+    live = await capacities(db, ids)
+    return [
+        QueueRead(
+            service_id=row.id,
+            service_name=row.name,
+            pending=states[row.id].pending,
+            running=states[row.id].running,
+            oldest_pending_age_seconds=states[row.id].oldest_pending_age_seconds,
+            workers=live[row.id].workers,
+            concurrency=live[row.id].slots,
+            stalled=states[row.id].stalled,
+            stalled_running=states[row.id].stalled_running,
+        )
+        for row in services
+    ]
+
+
 @router.get("/tasks/{task_id}", response_model=TaskRead)
 async def get_task(task_id: UUID, user: CurrentUser, db: DbSession) -> TaskRead:
     task, name = await _visible_task(task_id, user, db)
+    queue = None
+    if task.status in (TaskStatus.PENDING.value, TaskStatus.RUNNING.value):
+        estimate = await estimate_for(db, task)
+        view = await queue_view(db, task) if task.status == TaskStatus.PENDING.value else None
+        queue = TaskQueueInfo(
+            queue_position=view.position if view else None,
+            queue_length=view.length if view else None,
+            eta_low_seconds=estimate.low_seconds,
+            eta_high_seconds=estimate.high_seconds,
+            longer_than_usual=estimate.longer_than_usual,
+        )
     return TaskRead(
         **to_summary(task, name),
         input=task.input,
@@ -403,6 +479,7 @@ async def get_task(task_id: UUID, user: CurrentUser, db: DbSession) -> TaskRead:
         output=task.output,
         emissions=read_emissions(task),
         worker_instance=task.worker_instance,
+        queue=queue,
     )
 
 

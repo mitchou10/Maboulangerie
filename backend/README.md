@@ -181,6 +181,7 @@ de groupe) ; chacun ne voit que ses tâches, un admin plateforme peut ouvrir n'i
 | GET | `/api/tasks/stats` | Tableau de bord (`days` 1-90, `scope=mine\|all`, `all` réservé à l'admin) : tâches par état, taux de réussite, durées moyenne / p95, activité par jour, usage par service **et par tâche** (utilisations, erreurs, taux d'erreur, durée moyenne / p95 / max), **consommation** (voir plus bas) et derniers échecs |
 | GET | `/api/tasks/{id}` | État, progression (0-100), `created_at` / `started_at` / `finished_at`, entrée, paramètres, sortie, erreur, mesure de consommation (`emissions`) et worker qui l'a exécutée (`worker_instance`) |
 | GET | `/api/tasks/{id}/logs` | Les logs du worker, dans l'ordre, paginés |
+| GET | `/api/queues` | La file de chaque service que je peux utiliser (l'admin les voit tous ; filtre `service_id`) : en attente, en cours, attente de la plus ancienne, workers vivants, tâches simultanées, `stalled` |
 
 États : `pending` (créée) → `running` (un worker l'a prise) → `succeeded` ou `failed`.
 
@@ -220,6 +221,34 @@ l'énergie : `fail` l'accepte aussi, et une sortie hors contrat (422) garde sa m
   tâches ont une mesure, pour dire « 80 % mesurées »), `estimated`, les totaux d'énergie et de CO₂ (et par CPU / RAM / GPU), les
   **moyennes par tâche mesurée**, la charge CPU moyenne et le pic de mémoire (p95 et max). La `timeline` donne l'énergie et le
   CO₂ de chaque jour. Mêmes règles d'accès que le reste des stats.
+
+### Attente, exécution, place dans la file et temps restant
+
+Tout est calculé depuis la table `tasks` (la base fait foi, quel que soit le broker : Celery ou simple) et ne dit rien du contenu
+d'une tâche, seulement des états et des dates.
+
+- **Attente** (`wait_seconds`) : de la création de la tâche (`created_at`, juste avant l'envoi au broker) au **vrai démarrage**
+  (`started_at`, quand le worker appelle `start`). **Exécution** (`run_seconds`) : de `started_at` à `finished_at`. Chacune vaut
+  `null` tant que la tâche n'a pas démarré (ou fini), y compris pour une tâche en échec sans avoir démarré. Dans les listes et le détail.
+- **Stats** (`/api/tasks/stats`) : par service et par tâche, `average_wait_seconds`, `p95_wait_seconds`, `max_wait_seconds`, sur
+  **toutes les tâches qui ont démarré**, à côté des durées d'exécution, qui restent celles des tâches **réussies**
+  (`average_duration_seconds`, `p95_duration_seconds`, `max_duration_seconds` : ce sont des temps d'exécution).
+- **File** (`/api/queues`) : `pending`, `running`, `oldest_pending_age_seconds`, `workers` (instances au heartbeat récent),
+  `concurrency` (somme des `info.concurrency` annoncées par les workers vivants, 1 par défaut) et `stalled`. Les nombres sont ceux
+  **du service**, pas seulement les miens : une file est partagée, et ce ne sont que des états.
+- **Place dans la file** (`queue.queue_position` et `queue.queue_length`, dans le détail d'une tâche en attente) : 1 + les tâches en
+  attente **du même service** créées avant. C'est **approximatif** : un worker Celery prend des messages d'avance, plusieurs tâches
+  tournent en parallèle, et une tâche relancée ou prioritaire ne suit pas l'ordre de création. Lire « environ la n-ième ».
+- **Temps restant** (`queue.eta_low_seconds` / `eta_high_seconds`, détail d'une tâche en attente ou en cours) : une **fourchette**,
+  calculée avec l'historique **du type de tâche** (service + nom) : médiane et p95 des 100 dernières exécutions réussies (au
+  moins 5, sinon `null`). Une tâche en cours : sa progression quand le worker la donne (entre 0 et 100 exclus), sinon la médiane
+  moins le temps écoulé ; plus longue que le p95 de son type, elle n'a pas d'estimation mais `longer_than_usual`. Une tâche en
+  attente : ce qui reste aux tâches en cours, plus la médiane **de chaque tâche devant elle selon son propre type**, divisé par les
+  places disponibles (workers vivants × concurrence), plus sa propre durée. Le bas de la fourchette utilise les médianes, le haut
+  les p95 (la somme de p95 est pessimiste). `null` sans worker vivant ou si un type devant elle n'a pas assez d'historique.
+  La durée dépend souvent de la taille de l'entrée (pages, minutes d'audio) : c'est un ordre de grandeur.
+- **Tâches bloquées** (`stalled`, `stalled_running`) : des tâches attendent depuis plus de 15 minutes sans aucun worker vivant, ou
+  certaines tournent depuis plus de 3 fois le p95 de leur type. Le backend le signale et ne modifie rien.
 
 Le backend ne met que **l'id de la tâche** dans la queue du service : les données ne transitent
 jamais par le broker, le worker les demande au backend. Si le broker est injoignable, la tâche est

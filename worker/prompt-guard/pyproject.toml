@@ -1,6 +1,6 @@
 [project]
 name = "worker-prompt-guard"
-version = "0.1.0"
+version = "0.2.0"
 description = "Maboulangerie prompt-guard worker (Celery): tells whether a text contains a prompt injection, with Galvanize 3 (a multilingual classifier, French included) run with ONNX Runtime"
 readme = "README.md"
 # onnxruntime has no wheel for Python 3.15 yet.

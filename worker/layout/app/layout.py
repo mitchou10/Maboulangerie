@@ -3,8 +3,15 @@ Runtime through RapidLayout.
 
 Takes the S3 key of an image (a scan, a photo, or a page rendered by the pages worker) and a
 confidence threshold, and returns the regions found on it (title, text, table, figure, formula...),
-each with its label. The result is the S3 key of the image and its boxes, like the OCR worker's,
-with a `label` where the OCR has a `text`. Boxes are relative to the image (0 to 1).
+each with its label. The result is the S3 key of the image, its size in pixels and its boxes, like
+the OCR worker's, with a `label` where the OCR has a `text`. Boxes are relative to the image
+(0 to 1).
+
+Reading order: every box has an `order` (0, 1, 2... unique in the page), its rank in the reading
+order that the model itself computes (PP-DocLayoutV3 predicts it, so a two-column page is read
+column after column and a full-width title comes before both). The `bboxes` are sorted by `order`,
+so a caller can read them as they come. The model's polygons are not exposed by RapidLayout, so
+there is no `polygon` yet (the field is optional in the output).
 
 The model is not in the Python wheel: it is downloaded (and checked against its SHA-256) when the
 Docker image is built, so nothing is downloaded when the worker starts.
@@ -67,17 +74,43 @@ _BBOX = {
         "height": {"type": "number", "minimum": 0, "maximum": 1},
         "score": {"type": "number", "minimum": 0, "maximum": 1},
         "label": {"type": "string", "enum": LABELS},
+        # Rank in the reading order of the model, unique in the page.
+        "order": {"type": "integer", "minimum": 0},
+        # Optional: the outline of the region, points relative to the image (0 to 1).
+        "polygon": {
+            "type": "array",
+            "items": {
+                "type": "array",
+                "items": {"type": "number", "minimum": 0, "maximum": 1},
+                "minItems": 2,
+                "maxItems": 2,
+            },
+            "minItems": 3,
+        },
     },
-    "required": ["x", "y", "width", "height", "score", "label"],
+    "required": ["x", "y", "width", "height", "score", "label", "order"],
 }
 
 OUTPUT_SCHEMA = {
     "type": "object",
     "properties": {
         "s3_key": {"type": "string", "description": "The image that was analysed"},
-        "bboxes": {"type": "array", "items": _BBOX},
+        "image": {
+            "type": "object",
+            "description": "Size in pixels of the image that was analysed",
+            "properties": {
+                "width": {"type": "integer", "minimum": 1},
+                "height": {"type": "integer", "minimum": 1},
+            },
+            "required": ["width", "height"],
+        },
+        "bboxes": {
+            "type": "array",
+            "items": _BBOX,
+            "description": "The regions, sorted by `order` (reading order)",
+        },
     },
-    "required": ["s3_key", "bboxes"],
+    "required": ["s3_key", "image", "bboxes"],
 }
 
 
@@ -97,7 +130,8 @@ def get_engine() -> Any:
 
 def to_boxes(image_size: tuple[int, int], boxes, labels, scores, threshold: float) -> list[dict]:
     """The regions whose score is at least `threshold`, relative to an image of `image_size`
-    (width, height), from top to bottom, then from left to right."""
+    (width, height). `boxes` come in the reading order of the model, which is kept: `order` is the
+    rank of a region among those kept (0, 1, 2...)."""
     width, height = image_size
     regions = []
     for (x1, y1, x2, y2), label, score in zip(boxes, labels, scores, strict=True):
@@ -116,9 +150,10 @@ def to_boxes(image_size: tuple[int, int], boxes, labels, scores, threshold: floa
                 "height": round((bottom - top) / height, 4),
                 "score": round(float(score), 4),
                 "label": str(label),
+                "order": len(regions),
             }
         )
-    return sorted(regions, key=lambda box: (box["y"], box["x"]))
+    return regions
 
 
 def run_layout(
@@ -141,4 +176,8 @@ def run_layout(
     boxes = [] if found.boxes is None else found.boxes
     labels = found.class_names if found.class_names is not None else ()
     scores = found.scores if found.scores is not None else ()
-    return {"s3_key": s3_key, "bboxes": to_boxes(rgb.size, boxes, labels, scores, threshold)}
+    return {
+        "s3_key": s3_key,
+        "image": {"width": rgb.width, "height": rgb.height},
+        "bboxes": to_boxes(rgb.size, boxes, labels, scores, threshold),
+    }

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/mitchou10/Maboulangerie/compare/v0.17.0...v0.18.0) (2026-12-06)
+
+
+### Features
+
+* **layout:** rendre l'ordre de lecture et la taille de l'image ([31aed35](https://github.com/mitchou10/Maboulangerie/commit/31aed350de1b17f44d6b3ed32a6320aed738ce3e)), closes [#57](https://github.com/mitchou10/Maboulangerie/issues/57)
+
 ## [0.17.0](https://github.com/mitchou10/Maboulangerie/compare/v0.16.0...v0.17.0) (2026-12-03)
 
 

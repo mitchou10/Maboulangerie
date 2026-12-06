@@ -27,6 +27,25 @@ export interface Task {
   emissionsKg: number | null;
   // true : énergie modélisée (TDP × charge) ; false : lue sur un compteur ; null : on ne sait pas.
   emissionsEstimated: boolean | null;
+  // L'attente (création → vrai démarrage dans le worker) et l'exécution (démarrage → fin), en
+  // secondes ; null tant qu'elles n'existent pas (pas démarrée, pas finie), et ce n'est pas zéro.
+  waitSeconds: number | null;
+  runSeconds: number | null;
+}
+
+// Où en est une tâche qui n'est pas finie (voir backend/app/core/task_timing.py). Approximatif : la
+// place est « environ » la n-ième, le temps restant une fourchette tirée de l'historique de son
+// type de tâche.
+export interface TaskQueueInfo {
+  // Sa place parmi les tâches en attente du service (1 = la prochaine), et combien elles sont.
+  position: number | null;
+  length: number | null;
+  // Le temps restant, en fourchette ; null si l'historique est trop court ou si aucun worker n'est
+  // actif.
+  etaLowSeconds: number | null;
+  etaHighSeconds: number | null;
+  // Plus longue que 95 % des tâches de son type : pas d'estimation, mais à regarder.
+  longerThanUsual: boolean;
 }
 
 // La mesure complète d'une tâche (voir backend TaskEmissionsRead) : chaque champ vaut null quand le
@@ -51,6 +70,8 @@ export interface TaskDetail extends Task {
   emissions: TaskEmissions | null;
   // L'instance du worker qui l'a exécutée, quand elle est connue.
   workerInstance: string | null;
+  // Seulement pour une tâche en attente ou en cours.
+  queue: TaskQueueInfo | null;
 }
 
 export interface TaskLog {
@@ -82,6 +103,20 @@ function mapTask(raw: Raw): Task {
     energyKwh: (raw.energy_kwh ?? null) as number | null,
     emissionsKg: (raw.emissions_kg ?? null) as number | null,
     emissionsEstimated: (raw.emissions_estimated ?? null) as boolean | null,
+    waitSeconds: (raw.wait_seconds ?? null) as number | null,
+    runSeconds: (raw.run_seconds ?? null) as number | null,
+  };
+}
+
+function mapQueue(raw: Raw | null | undefined): TaskQueueInfo | null {
+  if (!raw) return null;
+  const n = (value: unknown) => (value ?? null) as number | null;
+  return {
+    position: n(raw.queue_position),
+    length: n(raw.queue_length),
+    etaLowSeconds: n(raw.eta_low_seconds),
+    etaHighSeconds: n(raw.eta_high_seconds),
+    longerThanUsual: Boolean(raw.longer_than_usual),
   };
 }
 
@@ -154,6 +189,7 @@ export function useTasks() {
       output: raw.output,
       emissions: mapEmissions(raw.emissions as Raw | null),
       workerInstance: (raw.worker_instance ?? null) as string | null,
+      queue: mapQueue(raw.queue as Raw | null),
     };
   };
 

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 // Grille de cards de services : statut et instances vivantes (et muettes). Un clic émet `select`.
+import QueueStatus from "@/components/QueueStatus.vue";
 import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
 import type { AdminService } from "@/composables/useAdminServices";
+import type { QueueState } from "@/composables/useQueues";
 import { SERVICE_TYPE_LABELS } from "@/utils/serviceType";
 
-defineProps<{ services: AdminService[] }>();
+// `queues` : la file de chaque service, par id (facultatif : sans elle, la card ne la montre pas).
+defineProps<{ services: AdminService[]; queues?: Record<string, QueueState> }>();
 const emit = defineEmits<{ select: [service: AdminService] }>();
 </script>
 
@@ -25,6 +28,7 @@ const emit = defineEmits<{ select: [service: AdminService] }>();
               <ServiceStatusBadge :status="service.status" />
             </div>
             <div class="fr-card__end">
+              <QueueStatus v-if="queues" :queue="queues[service.id]" class="fr-mb-2w" />
               <p class="fr-card__detail">
                 {{ service.aliveInstances }} instance{{ service.aliveInstances > 1 ? "s" : "" }}
                 vivante{{ service.aliveInstances > 1 ? "s" : "" }}

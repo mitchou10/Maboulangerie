@@ -54,6 +54,9 @@ const raw = {
       average_duration_seconds: 2.5,
       p95_duration_seconds: 4,
       max_duration_seconds: 5,
+      average_wait_seconds: 1.5,
+      p95_wait_seconds: 3,
+      max_wait_seconds: 4,
       last_used_at: "2026-12-04T10:00:00Z",
       emissions: rawEmissions,
     },
@@ -116,6 +119,9 @@ describe("fetchTaskStats", () => {
       averageDurationSeconds: 2.5,
       p95DurationSeconds: 4,
       maxDurationSeconds: 5,
+      averageWaitSeconds: 1.5,
+      p95WaitSeconds: 3,
+      maxWaitSeconds: 4,
       lastUsedAt: "2026-12-04T10:00:00Z",
       emissions: expectedEmissions,
     });
@@ -130,6 +136,18 @@ describe("fetchTaskStats", () => {
     expect(stats.emissions).toEqual(expectedEmissions);
     expect(stats.services[0].emissions).toEqual(expectedEmissions);
     expect(stats.timeline[0]).toMatchObject({ day: "2026-12-04", energyKwh: 0.0006, emissionsKg: 0.00003 });
+  });
+
+  it("keeps null for a wait that does not exist yet (an older backend sends none)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(raw), { status: 200 })));
+
+    const stats = await fetchTaskStats(7, "mine");
+
+    expect(stats.services[0]).toMatchObject({
+      averageWaitSeconds: null,
+      p95WaitSeconds: null,
+      maxWaitSeconds: null,
+    });
   });
 
   it("keeps null for what was not measured, and has no consumption when the backend sends none", async () => {

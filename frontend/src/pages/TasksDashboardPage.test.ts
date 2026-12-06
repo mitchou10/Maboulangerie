@@ -1,4 +1,4 @@
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
@@ -6,13 +6,21 @@ import { type TaskStats, noEmissions } from "@/composables/useTaskStats";
 
 import TasksDashboardPage from "./TasksDashboardPage.vue";
 
+// Each page listens to the visibility of the tab: none may outlive its test.
+enableAutoUnmount(afterEach);
+
 const isAdmin = ref(false);
 const fetchTaskStats = vi.fn();
+const fetchQueues = vi.fn();
 
 vi.mock("@/composables/useAuth", () => ({ useAuth: () => ({ isAdmin }) }));
 vi.mock("@/composables/useTaskStats", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/composables/useTaskStats")>()),
   fetchTaskStats: (...args: unknown[]) => fetchTaskStats(...args),
+}));
+vi.mock("@/composables/useQueues", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/composables/useQueues")>()),
+  fetchQueues: (...args: unknown[]) => fetchQueues(...args),
 }));
 
 const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
@@ -37,6 +45,9 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       failed: 3,
       averageDurationSeconds: 2.5,
       p95DurationSeconds: 4,
+      averageWaitSeconds: 0.5,
+      p95WaitSeconds: 1,
+      maxWaitSeconds: 2,
       emissions: noEmissions(),
     },
   ],
@@ -53,6 +64,9 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       averageDurationSeconds: 2.5,
       p95DurationSeconds: 4,
       maxDurationSeconds: 5,
+      averageWaitSeconds: 0.5,
+      p95WaitSeconds: 1,
+      maxWaitSeconds: 2,
       lastUsedAt: new Date().toISOString(),
       emissions: noEmissions(),
     },
@@ -68,6 +82,9 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       averageDurationSeconds: null,
       p95DurationSeconds: null,
       maxDurationSeconds: null,
+      averageWaitSeconds: null,
+      p95WaitSeconds: null,
+      maxWaitSeconds: null,
       lastUsedAt: new Date().toISOString(),
       emissions: noEmissions(),
     },
@@ -88,6 +105,8 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       energyKwh: null,
       emissionsKg: null,
       emissionsEstimated: null,
+      waitSeconds: null,
+      runSeconds: null,
     },
   ],
   ...overrides,
@@ -110,6 +129,7 @@ describe("TasksDashboardPage", () => {
     vi.useFakeTimers();
     isAdmin.value = false;
     fetchTaskStats.mockReset().mockResolvedValue(stats());
+    fetchQueues.mockReset().mockResolvedValue([]);
   });
   afterEach(() => vi.useRealTimers());
 
@@ -129,7 +149,7 @@ describe("TasksDashboardPage", () => {
     const wrapper = mount(TasksDashboardPage, { global: { stubs } });
     await flushPromises();
 
-    const rows = wrapper.findAll("table")[0].findAll("tbody tr");
+    const rows = wrapper.findAll(".dashboard__table")[0].findAll("tbody tr");
     expect(rows).toHaveLength(2);
     const [ocr, classify] = rows.map((row) => row.findAll("th, td").map((c) => c.text()));
     expect(ocr.slice(0, 7)).toEqual(["OCR · ocr", "8", "6", "2", "25 %", "2,5 s", "4,0 s"]);
@@ -142,7 +162,7 @@ describe("TasksDashboardPage", () => {
     const wrapper = mount(TasksDashboardPage, { global: { stubs } });
     await flushPromises();
 
-    const service = wrapper.findAll("table")[1].findAll("tbody tr")[0].findAll("th, td");
+    const service = wrapper.findAll(".dashboard__table")[1].findAll("tbody tr")[0].findAll("th, td");
     expect(service.map((c) => c.text()).slice(0, 4)).toEqual(["OCR", "10", "7", "3"]);
     expect(wrapper.text()).toContain("RuntimeError: boom");
   });
@@ -272,6 +292,95 @@ describe("TasksDashboardPage", () => {
       await flushPromises();
 
       expect(wrapper.text()).toContain("ordres de grandeur");
+    });
+  });
+
+  describe("queue and live updates", () => {
+    const queue = (overrides = {}) => ({
+      serviceId: "s1",
+      serviceName: "OCR",
+      pending: 3,
+      running: 1,
+      oldestPendingAgeSeconds: 90,
+      workers: 0,
+      concurrency: 0,
+      stalled: false,
+      stalledRunning: 0,
+      ...overrides,
+    });
+    const setVisibility = (state: "visible" | "hidden") => {
+      Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    afterEach(() => setVisibility("visible"));
+
+    it("shows the services that have something waiting, with a warning when nobody can take it", async () => {
+      fetchQueues.mockResolvedValue([queue(), queue({ serviceId: "s2", serviceName: "Idle", pending: 0, running: 0 })]);
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      const block = wrapper.find("#queue-title").element.parentElement!.textContent!;
+      expect(block).toContain("File en ce moment");
+      expect(block).toContain("OCR");
+      expect(block).toContain("3 en attente");
+      expect(block).toContain("Aucun worker actif");
+      expect(block).not.toContain("Idle");
+    });
+
+    it("says the lines are empty when nothing waits or runs", async () => {
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("toutes les files sont vides");
+    });
+
+    it("separates the wait from the run of each task", async () => {
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      const section = wrapper.find("#waitrun-title").element.parentElement!;
+      expect(section.textContent).toContain("Attente et exécution");
+      expect(section.textContent).toContain("500 ms"); // the wait of the OCR task
+    });
+
+    it("keeps reading while tasks are going on, and not once everything is finished", async () => {
+      fetchTaskStats.mockResolvedValue(stats({ byStatus: { pending: 1, running: 0, succeeded: 6, failed: 3 } }));
+      mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+      expect(fetchTaskStats).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(fetchTaskStats).toHaveBeenCalledTimes(2);
+
+      fetchTaskStats.mockResolvedValue(stats());
+      await vi.advanceTimersByTimeAsync(30_000);
+      const calls = fetchTaskStats.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(fetchTaskStats).toHaveBeenCalledTimes(calls);
+    });
+
+    it("does not read at all when nothing is going on", async () => {
+      mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+      await vi.advanceTimersByTimeAsync(120_000);
+
+      expect(fetchTaskStats).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops reading in a hidden tab and catches up when it is shown again", async () => {
+      fetchTaskStats.mockResolvedValue(stats({ byStatus: { pending: 2, running: 0, succeeded: 5, failed: 3 } }));
+      mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      setVisibility("hidden");
+      await vi.advanceTimersByTimeAsync(5000);
+      fetchTaskStats.mockClear();
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(fetchTaskStats).not.toHaveBeenCalled();
+
+      setVisibility("visible");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchTaskStats).toHaveBeenCalledTimes(1);
     });
   });
 });

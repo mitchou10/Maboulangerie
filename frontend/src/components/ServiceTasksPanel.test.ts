@@ -20,6 +20,8 @@ const task = (id: string, overrides: Partial<Task> = {}): Task => ({
   energyKwh: null,
   emissionsKg: null,
   emissionsEstimated: null,
+  waitSeconds: null,
+  runSeconds: null,
   ...overrides,
 });
 

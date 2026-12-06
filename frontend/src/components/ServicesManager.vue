@@ -12,6 +12,8 @@ import ServiceCardGrid from "@/components/ServiceCardGrid.vue";
 import ServiceModal from "@/components/ServiceModal.vue";
 import { useAdminServices } from "@/composables/useAdminServices";
 import { PAGE_SIZE } from "@/composables/useGroups";
+import { usePolling } from "@/composables/usePolling";
+import { type QueueState, fetchQueues, isBusy } from "@/composables/useQueues";
 
 const { services, total, loading, fetchServices } = useAdminServices();
 
@@ -20,8 +22,31 @@ const page = ref(0);
 const selectedId = ref<string | null>(null);
 const selected = computed(() => services.value.find((s) => s.id === selectedId.value) ?? null);
 
+// La file de chaque service, relue tant que des tâches attendent ou tournent (et si l'onglet est
+// visible). Une erreur de lecture ne casse pas la liste : on garde ce qu'on avait.
+const queues = ref<Record<string, QueueState>>({});
+const polling = usePolling(
+  async () => {
+    try {
+      queues.value = Object.fromEntries((await fetchQueues()).map((q) => [q.serviceId, q]));
+    } catch {
+      // gardée telle quelle
+    }
+  },
+  {
+    intervalMs: 4000,
+    maxIntervalMs: 16000,
+    keepGoing: () => Object.values(queues.value).some(isBusy),
+    signature: () =>
+      JSON.stringify(Object.values(queues.value).map((q) => [q.pending, q.running, q.workers])),
+  },
+);
+
 watch(page, (value) => fetchServices(value));
-onMounted(() => fetchServices(page.value));
+onMounted(async () => {
+  await fetchServices(page.value);
+  polling.reload();
+});
 
 async function onDeleted() {
   selectedId.value = null;
@@ -45,7 +70,7 @@ async function onDeleted() {
       de worker.
     </p>
 
-    <ServiceCardGrid :services="services" @select="selectedId = $event.id" />
+    <ServiceCardGrid :services="services" :queues="queues" @select="selectedId = $event.id" />
     <PaginationBar v-model="page" :total="total" :page-size="PAGE_SIZE" />
 
     <ServiceModal :service="selected" @close="selectedId = null" @deleted="onDeleted" />

@@ -20,6 +20,8 @@ const summary: Task = {
   energyKwh: null,
   emissionsKg: null,
   emissionsEstimated: null,
+  waitSeconds: null,
+  runSeconds: null,
 };
 
 const detail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
@@ -29,6 +31,7 @@ const detail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
   output: null,
   emissions: null,
   workerInstance: null,
+  queue: null,
   ...overrides,
 });
 

@@ -4,6 +4,7 @@
 // Le nombre d'instances n'est réglé nulle part : c'est celui des instances enregistrées.
 import { ref, watch } from "vue";
 
+import QueueStatus from "@/components/QueueStatus.vue";
 import ServiceContract from "@/components/ServiceContract.vue";
 import ServiceGroupsPanel from "@/components/ServiceGroupsPanel.vue";
 import ServiceInstancesPanel from "@/components/ServiceInstancesPanel.vue";
@@ -11,6 +12,8 @@ import ServiceTasksPanel from "@/components/ServiceTasksPanel.vue";
 import ServiceStatusBadge from "@/components/ServiceStatusBadge.vue";
 import TaskDetail from "@/components/TaskDetail.vue";
 import { type AdminService, useAdminServices } from "@/composables/useAdminServices";
+import { usePolling } from "@/composables/usePolling";
+import { type QueueState, fetchQueues, isBusy } from "@/composables/useQueues";
 import type { Task } from "@/composables/useTasks";
 import { SERVICE_TYPE_LABELS } from "@/utils/serviceType";
 
@@ -33,9 +36,33 @@ const tabs: { id: TabId; label: string }[] = [
 const tab = ref<TabId>("general");
 const openedTask = ref<Task | null>(null);
 
+// La file du service ouvert, relue tant qu'il y a quelque chose à suivre.
+const queue = ref<QueueState | undefined>();
+const polling = usePolling(
+  async () => {
+    const id = props.service?.id;
+    if (!id) return;
+    try {
+      const [found] = await fetchQueues(id);
+      if (props.service?.id === id) queue.value = found;
+    } catch {
+      // On garde la dernière file connue.
+    }
+  },
+  {
+    intervalMs: 4000,
+    maxIntervalMs: 16000,
+    keepGoing: () => (queue.value ? isBusy(queue.value) : false),
+    signature: () => JSON.stringify(queue.value),
+  },
+);
+
 watch(
   () => props.service?.id,
   () => {
+    queue.value = undefined;
+    if (props.service) polling.reload();
+    else polling.stop();
     error.value = "";
     confirmingDelete.value = false;
     tab.value = "general";
@@ -116,6 +143,12 @@ function onInstancesRefreshed() {
               muette (sans battement depuis plus de 90 s) est oubliée au bout de 15 minutes.
             </p>
             <p v-if="error" class="fr-error-text">{{ error }}</p>
+          </section>
+
+          <section class="fr-mb-3w">
+            <h2 class="fr-h6">File d'attente</h2>
+            <QueueStatus v-if="queue" :queue="queue" />
+            <p v-else class="fr-text-mention--grey fr-mb-0">Chargement…</p>
           </section>
 
           <ServiceInstancesPanel

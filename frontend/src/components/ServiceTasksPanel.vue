@@ -2,10 +2,11 @@
 // Les tâches exécutées par un service, de tout le monde : liste paginée, filtrable par tâche et par
 // état, relue tant que certaines ne sont pas terminées. Un clic émet `select` (le détail et les logs
 // s'ouvrent dans la fenêtre du service). Réservé à l'admin plateforme.
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { onMounted, ref, watch } from "vue";
 
 import PaginationBar from "@/components/PaginationBar.vue";
 import TaskStatusBadge from "@/components/TaskStatusBadge.vue";
+import { usePolling } from "@/composables/usePolling";
 import { type Task, type TaskStatus, isActive, useTasks } from "@/composables/useTasks";
 import { formatAgo } from "@/utils/time";
 
@@ -31,15 +32,12 @@ const statusOptions = [
   { value: "succeeded", text: "Terminées" },
   { value: "failed", text: "Échouées" },
 ];
-let timer: ReturnType<typeof setTimeout> | undefined;
-
 const taskOptions = () => [
   { value: "", text: "Toutes les tâches" },
   ...props.taskNames.map((name) => ({ value: name, text: name })),
 ];
 
 async function load(silent = false) {
-  clearTimeout(timer);
   if (!silent) loading.value = true;
   try {
     const result = await listTasks(
@@ -55,17 +53,21 @@ async function load(silent = false) {
   } finally {
     loading.value = false;
   }
-  if (tasks.value.some(isActive)) timer = setTimeout(() => load(true), REFRESH_MS);
 }
+
+const polling = usePolling(load, {
+  intervalMs: REFRESH_MS,
+  keepGoing: () => tasks.value.some(isActive),
+  signature: () => tasks.value.map((t) => `${t.id}:${t.status}:${t.progress}`).join(","),
+});
 
 watch([taskName, status], () => {
   // Another filter: back to the first page (which also reloads).
-  if (page.value === 0) load();
+  if (page.value === 0) polling.reload();
   else page.value = 0;
 });
-watch(page, () => load());
-onMounted(() => load());
-onBeforeUnmount(() => clearTimeout(timer));
+watch(page, () => polling.reload());
+onMounted(() => polling.reload());
 
 function duration(task: Task): string {
   if (!task.startedAt || !task.finishedAt) return "";

@@ -59,6 +59,11 @@ export interface ServiceTaskStats {
   failed: number;
   averageDurationSeconds: number | null;
   p95DurationSeconds: number | null;
+  // L'attente : de la création de la tâche à son vrai démarrage dans un worker (toutes celles qui
+  // ont démarré). Les durées ci-dessus sont celles de l'exécution.
+  averageWaitSeconds: number | null;
+  p95WaitSeconds: number | null;
+  maxWaitSeconds: number | null;
   emissions: EmissionsStats;
 }
 
@@ -77,6 +82,9 @@ export interface TaskKindStats {
   averageDurationSeconds: number | null;
   p95DurationSeconds: number | null;
   maxDurationSeconds: number | null;
+  averageWaitSeconds: number | null;
+  p95WaitSeconds: number | null;
+  maxWaitSeconds: number | null;
   lastUsedAt: string;
   emissions: EmissionsStats;
 }
@@ -114,6 +122,8 @@ export function mapTaskSummary(raw: Raw): Task {
     energyKwh: raw.energy_kwh ?? null,
     emissionsKg: raw.emissions_kg ?? null,
     emissionsEstimated: raw.emissions_estimated ?? null,
+    waitSeconds: raw.wait_seconds ?? null,
+    runSeconds: raw.run_seconds ?? null,
   };
 }
 
@@ -163,6 +173,9 @@ export async function fetchTaskStats(days: number, scope: "mine" | "all"): Promi
       failed: s.failed,
       averageDurationSeconds: s.average_duration_seconds,
       p95DurationSeconds: s.p95_duration_seconds,
+      averageWaitSeconds: s.average_wait_seconds ?? null,
+      p95WaitSeconds: s.p95_wait_seconds ?? null,
+      maxWaitSeconds: s.max_wait_seconds ?? null,
       emissions: mapEmissionsStats(s.emissions),
     })),
     tasks: raw.tasks.map((t: Raw) => ({
@@ -177,6 +190,9 @@ export async function fetchTaskStats(days: number, scope: "mine" | "all"): Promi
       averageDurationSeconds: t.average_duration_seconds,
       p95DurationSeconds: t.p95_duration_seconds,
       maxDurationSeconds: t.max_duration_seconds,
+      averageWaitSeconds: t.average_wait_seconds ?? null,
+      p95WaitSeconds: t.p95_wait_seconds ?? null,
+      maxWaitSeconds: t.max_wait_seconds ?? null,
       lastUsedAt: t.last_used_at,
       emissions: mapEmissionsStats(t.emissions),
     })),
@@ -184,11 +200,5 @@ export async function fetchTaskStats(days: number, scope: "mine" | "all"): Promi
   };
 }
 
-// « 850 ms », « 4,2 s », « 3 min 05 s » ; « — » quand il n'y a rien à mesurer.
-export function formatDuration(seconds: number | null): string {
-  if (seconds === null) return "—";
-  if (seconds < 1) return `${Math.round(seconds * 1000)} ms`;
-  if (seconds < 60) return `${seconds.toFixed(1).replace(".", ",")} s`;
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes} min ${String(Math.round(seconds % 60)).padStart(2, "0")} s`;
-}
+// Les durées s'écrivent dans `utils/duration` ; re-exportée ici pour ceux qui la lisaient d'ici.
+export { formatDuration } from "@/utils/duration";

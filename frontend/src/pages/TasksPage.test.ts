@@ -89,10 +89,11 @@ describe("TasksPage", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(fetchTasks).toHaveBeenCalledWith(0, "", true); // quietly: no "Chargement…"
 
+    // Nothing changed between two reads: it slows down, and it stops once everything is finished.
     tasks.value = [task("a", "succeeded")];
-    await vi.advanceTimersByTimeAsync(3000);
+    await vi.advanceTimersByTimeAsync(20000);
     fetchTasks.mockClear();
-    await vi.advanceTimersByTimeAsync(10000);
+    await vi.advanceTimersByTimeAsync(60000);
     expect(fetchTasks).not.toHaveBeenCalled();
   });
 

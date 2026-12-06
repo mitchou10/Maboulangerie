@@ -2,15 +2,20 @@
 // Tableau de bord des tâches : où elles en sont, ce qui échoue, combien de temps elles prennent,
 // l'activité jour par jour et service par service. L'admin plateforme peut passer de ses tâches à
 // celles de tout le monde. Tant que des tâches tournent, les chiffres sont relus.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import ConsumptionTable, { type ConsumptionRow } from "@/components/ConsumptionTable.vue";
 import EmissionsNote from "@/components/EmissionsNote.vue";
+import QueueStatus from "@/components/QueueStatus.vue";
 import TaskModal from "@/components/TaskModal.vue";
 import TasksNav from "@/components/TasksNav.vue";
 import TaskStatusBadge from "@/components/TaskStatusBadge.vue";
+import WaitRunTable, { type WaitRunRow } from "@/components/WaitRunTable.vue";
 import { useAuth } from "@/composables/useAuth";
-import { type TaskStats, fetchTaskStats, formatDuration } from "@/composables/useTaskStats";
+import { usePolling } from "@/composables/usePolling";
+import { type QueueState, fetchQueues, hasNoWorker, isBusy } from "@/composables/useQueues";
+import { type TaskStats, fetchTaskStats } from "@/composables/useTaskStats";
+import { formatDuration } from "@/utils/duration";
 import type { Task } from "@/composables/useTasks";
 import { formatAgo } from "@/utils/time";
 import { formatEmissions, formatEnergy, share } from "@/utils/units";
@@ -32,23 +37,36 @@ const scopeOptions = [
 const stats = ref<TaskStats | null>(null);
 const error = ref("");
 const selected = ref<Task | null>(null);
-let timer: ReturnType<typeof setTimeout> | undefined;
+const queues = ref<QueueState[]>([]);
 
 async function load() {
-  clearTimeout(timer);
   try {
-    stats.value = await fetchTaskStats(Number(days.value), scope.value as "mine" | "all");
+    // La file de maintenant ne suit pas la période choisie : elle est lue à part.
+    const [fresh, line] = await Promise.all([
+      fetchTaskStats(Number(days.value), scope.value as "mine" | "all"),
+      fetchQueues().catch(() => queues.value),
+    ]);
+    stats.value = fresh;
+    queues.value = line;
     error.value = "";
   } catch {
     error.value = "Impossible de charger le tableau de bord.";
   }
-  const active = stats.value ? stats.value.byStatus.pending + stats.value.byStatus.running : 0;
-  if (active > 0) timer = setTimeout(load, REFRESH_MS);
 }
 
-watch([days, scope], load);
-onMounted(load);
-onBeforeUnmount(() => clearTimeout(timer));
+// Relu tant que des tâches sont en attente ou en cours, et seulement si l'onglet est visible.
+const polling = usePolling(load, {
+  intervalMs: REFRESH_MS,
+  maxIntervalMs: REFRESH_MS * 4,
+  keepGoing: () =>
+    (stats.value ? stats.value.byStatus.pending + stats.value.byStatus.running > 0 : false) ||
+    queues.value.some(isBusy),
+  signature: () =>
+    JSON.stringify([stats.value?.byStatus, queues.value.map((q) => [q.pending, q.running, q.workers])]),
+});
+
+watch([days, scope], () => polling.reload());
+onMounted(() => polling.reload());
 
 const percent = (rate: number | null) => (rate === null ? "—" : `${Math.round(rate * 100)} %`);
 
@@ -82,6 +100,28 @@ const serviceRows = computed<ConsumptionRow[]>(() =>
     emissions: s.emissions,
   })),
 );
+
+// La file de maintenant : les services qui ont de l'attente, du travail en cours, ou qui coincent.
+const busyQueues = computed(() => queues.value.filter(isBusy));
+const waitRunRows = computed<WaitRunRow[]>(() =>
+  (stats.value?.tasks ?? []).map((t) => ({
+    key: `${t.serviceId}/${t.taskName}`,
+    label: t.serviceName,
+    code: t.taskName,
+    averageWaitSeconds: t.averageWaitSeconds,
+    p95WaitSeconds: t.p95WaitSeconds,
+    maxWaitSeconds: t.maxWaitSeconds,
+    averageRunSeconds: t.averageDurationSeconds,
+    p95RunSeconds: t.p95DurationSeconds,
+    maxRunSeconds: t.maxDurationSeconds,
+  })),
+);
+// Annoncé aux lecteurs d'écran quand les nombres changent, jamais à chaque relecture.
+const announcement = computed(() =>
+  stats.value
+    ? `${stats.value.byStatus.pending} tâches en attente, ${stats.value.byStatus.running} en cours.`
+    : "",
+);
 const dayLabel = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 </script>
@@ -103,6 +143,21 @@ const dayLabel = (iso: string) =>
       <p v-if="stats.total === 0" class="fr-text-mention--grey">
         Aucune tâche sur cette période.
       </p>
+
+      <p class="fr-sr-only" aria-live="polite" role="status">{{ announcement }}</p>
+
+      <section aria-labelledby="queue-title" class="fr-mb-4w">
+        <h2 id="queue-title" class="fr-h5">File en ce moment</h2>
+        <p v-if="busyQueues.length === 0" class="fr-text-mention--grey">
+          Rien n'attend ni ne tourne : toutes les files sont vides.
+        </p>
+        <ul v-else class="dashboard__queues">
+          <li v-for="queue in busyQueues" :key="queue.serviceId" class="dashboard__queue">
+            <strong>{{ queue.serviceName }}</strong>
+            <QueueStatus :queue="queue" />
+          </li>
+        </ul>
+      </section>
 
       <section aria-label="Chiffres clés" class="dashboard__tiles fr-mb-4w">
         <div class="dashboard__tile">
@@ -245,6 +300,19 @@ const dayLabel = (iso: string) =>
         <EmissionsNote />
       </section>
 
+      <section class="fr-mb-4w" aria-labelledby="waitrun-title">
+        <h2 id="waitrun-title" class="fr-h5">Attente et exécution</h2>
+        <p class="fr-text--sm fr-text-mention--grey">
+          Si c'est l'attente qui domine, la file est trop longue pour les workers disponibles ; si
+          c'est l'exécution, c'est le traitement lui-même qui est lent.
+        </p>
+        <WaitRunTable
+          :rows="waitRunRows"
+          first-column="Service · tâche"
+          caption="Temps d'attente et d'exécution de chaque tâche de chaque service"
+        />
+      </section>
+
       <section class="fr-mb-4w">
         <h2 class="fr-h5">Par tâche</h2>
         <p v-if="stats.tasks.length === 0" class="fr-text-mention--grey">Aucune activité.</p>
@@ -344,6 +412,24 @@ const dayLabel = (iso: string) =>
 </template>
 
 <style scoped>
+.dashboard__queues {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__queue {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: var(--background-alt-grey);
+}
+
 .dashboard__filters {
   display: flex;
   flex-wrap: wrap;

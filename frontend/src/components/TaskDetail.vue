@@ -2,10 +2,11 @@
 // Le détail d'une tâche : état et dates, entrée / paramètres / sortie, puis les logs du worker. Tant
 // que la tâche n'est pas terminée, elle est relue régulièrement (progression, logs). Utilisé dans la
 // fenêtre d'une tâche et dans celle d'un service.
-import { onBeforeUnmount, ref, watch } from "vue";
+import { ref, watch } from "vue";
 
 import PaginationBar from "@/components/PaginationBar.vue";
 import TaskConsumption from "@/components/TaskConsumption.vue";
+import TaskTiming from "@/components/TaskTiming.vue";
 import TaskStatusBadge from "@/components/TaskStatusBadge.vue";
 import {
   LOG_PAGE_SIZE,
@@ -15,24 +16,22 @@ import {
   isActive,
   useTasks,
 } from "@/composables/useTasks";
+import { usePolling } from "@/composables/usePolling";
 import { formatAgo } from "@/utils/time";
 
 const props = defineProps<{ task: Task | null }>();
 
 const { fetchTask, fetchTaskLogs } = useTasks();
 
+// Relue tant que la tâche n'est pas terminée, et seulement tant que l'onglet est visible.
 const REFRESH_MS = 2000;
 const detail = ref<TaskDetail | null>(null);
 const logs = ref<TaskLog[]>([]);
 const logTotal = ref(0);
 const logPage = ref(0);
 const error = ref("");
-let timer: ReturnType<typeof setTimeout> | undefined;
-
-const stop = () => clearTimeout(timer);
 
 async function load() {
-  stop();
   const id = props.task?.id;
   if (!id) return;
   try {
@@ -43,26 +42,32 @@ async function load() {
     logs.value = page.items;
     logTotal.value = page.total;
     error.value = "";
-    if (isActive(task)) timer = setTimeout(load, REFRESH_MS);
   } catch {
     error.value = "Impossible de charger cette tâche.";
   }
 }
 
+const polling = usePolling(load, {
+  intervalMs: REFRESH_MS,
+  maxIntervalMs: REFRESH_MS * 4,
+  keepGoing: () => detail.value !== null && isActive(detail.value),
+  signature: () =>
+    `${detail.value?.status}|${detail.value?.progress}|${detail.value?.queue?.position}|${logTotal.value}`,
+});
+
 watch(
   () => props.task?.id,
   () => {
-    stop();
+    polling.stop();
     detail.value = null;
     logs.value = [];
     logPage.value = 0;
     error.value = "";
-    if (props.task) load();
+    if (props.task) polling.reload();
   },
   { immediate: true },
 );
-watch(logPage, load);
-onBeforeUnmount(stop);
+watch(logPage, () => polling.reload());
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
 const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR");
@@ -94,6 +99,8 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR");
           <li v-if="detail.finishedAt">Terminée {{ formatAgo(detail.finishedAt) }}</li>
         </ul>
       </section>
+
+      <TaskTiming :task="detail" />
 
       <TaskConsumption :task="detail" />
 

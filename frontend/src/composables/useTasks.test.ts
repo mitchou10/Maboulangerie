@@ -99,6 +99,8 @@ describe("useTasks", () => {
       energyKwh: null,
       emissionsKg: null,
       emissionsEstimated: null,
+      waitSeconds: null,
+      runSeconds: null,
     });
 
     stubFetch({
@@ -131,5 +133,39 @@ describe("useTasks", () => {
 
     stubFetch({ ...rawTask(), input: null, params: null, output: null });
     expect((await fetchTask("t1")).emissions).toBeNull();
+  });
+
+  it("maps the wait and the run, and where a task that is not finished stands", async () => {
+    const { fetchTask, listTasks } = useTasks();
+
+    stubFetch({ items: [rawTask()], total: 1 });
+    expect((await listTasks()).items[0]).toMatchObject({ waitSeconds: null, runSeconds: null });
+
+    stubFetch({ items: [rawTask({ wait_seconds: 2.5, run_seconds: 7 })], total: 1 });
+    expect((await listTasks()).items[0]).toMatchObject({ waitSeconds: 2.5, runSeconds: 7 });
+
+    stubFetch({
+      ...rawTask({ status: "pending" }),
+      input: null,
+      params: null,
+      output: null,
+      queue: {
+        queue_position: 3,
+        queue_length: 9,
+        eta_low_seconds: 20,
+        eta_high_seconds: 60,
+        longer_than_usual: false,
+      },
+    });
+    expect((await fetchTask("t1")).queue).toEqual({
+      position: 3,
+      length: 9,
+      etaLowSeconds: 20,
+      etaHighSeconds: 60,
+      longerThanUsual: false,
+    });
+
+    stubFetch({ ...rawTask({ status: "succeeded" }), input: null, params: null, output: null });
+    expect((await fetchTask("t1")).queue).toBeNull();
   });
 });

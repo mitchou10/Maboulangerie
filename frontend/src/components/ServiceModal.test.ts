@@ -48,6 +48,8 @@ const run: Task = {
   energyKwh: null,
   emissionsKg: null,
   emissionsEstimated: null,
+  waitSeconds: null,
+  runSeconds: null,
 };
 
 const stubs = {

@@ -65,4 +65,38 @@ describe("ServiceCardGrid", () => {
 
     expect(wrapper.emitted("select")![0][0]).toMatchObject({ id: "b" });
   });
+
+  it("shows the line of each service, and warns about the one that has tasks but no worker", () => {
+    const queue = (id: string, name: string, pending: number, workers: number) => ({
+      serviceId: id,
+      serviceName: name,
+      pending,
+      running: 0,
+      oldestPendingAgeSeconds: pending ? 30 : null,
+      workers,
+      concurrency: workers,
+      stalled: false,
+      stalledRunning: 0,
+    });
+    const wrapper = mount(ServiceCardGrid, {
+      props: {
+        services: [service({ id: "1", name: "OCR" }), service({ id: "2", name: "Layout" })],
+        queues: { "1": queue("1", "OCR", 3, 2), "2": queue("2", "Layout", 5, 0) },
+      },
+      global: { stubs },
+    });
+    const [ocr, layout] = wrapper.findAll(".service-card");
+
+    expect(ocr.text()).toContain("3 en attente");
+    expect(ocr.text()).toContain("2 workers actifs");
+    expect(ocr.find("[role='alert']").exists()).toBe(false);
+    expect(layout.text()).toContain("5 en attente");
+    expect(layout.find("[role='alert']").text()).toContain("Aucun worker actif");
+  });
+
+  it("shows no line when the queues are not known", () => {
+    const wrapper = mount(ServiceCardGrid, { props: { services: [service({})] }, global: { stubs } });
+
+    expect(wrapper.text()).not.toContain("en attente");
+  });
 });

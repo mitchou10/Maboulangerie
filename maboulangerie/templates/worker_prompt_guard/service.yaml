@@ -1,0 +1,26 @@
+{{- if and .Values.enabled .Values.worker_prompt_guard.enabled }}
+{{- /* Not gated on `deploymentType`: every supported kind (Deployment/StatefulSet/DaemonSet) can
+sit behind a Service, and `service.enabled` is the switch for components that take no traffic.
+This matches metrics.yaml, which is gated the same way. */ -}}
+{{- if .Values.worker_prompt_guard.service.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_prompt_guard") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_prompt_guard")) | nindent 4 }}
+spec:
+  type: {{ .Values.worker_prompt_guard.service.type | default "ClusterIP" }}
+  ports:
+  - port: {{ .Values.worker_prompt_guard.service.port | default 80 }}
+    targetPort: {{ .Values.worker_prompt_guard.containerPortName | default .Values.worker_prompt_guard.containerPort | default 8080 }}
+    protocol: {{ .Values.worker_prompt_guard.service.protocol | default "TCP" }}
+    {{- if and (eq .Values.worker_prompt_guard.service.type "NodePort") .Values.worker_prompt_guard.service.nodePort }}
+    nodePort: {{ .Values.worker_prompt_guard.service.nodePort }}
+    {{- end }}
+    name: {{ .Values.worker_prompt_guard.service.portName | default "http" }}
+  {{- if .Values.worker_prompt_guard.service.extraPorts -}}
+  {{- toYaml .Values.worker_prompt_guard.service.extraPorts | nindent 2 -}}
+  {{- end }}
+  selector: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_prompt_guard") | nindent 4 }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,27 @@
+{{- if and .Values.enabled .Values.worker_prompt_guard.enabled }}
+{{- if .Values.worker_prompt_guard.networkPolicy.create }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_prompt_guard") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_prompt_guard")) | nindent 4 }}
+  {{- if .Values.worker_prompt_guard.networkPolicy.labels }}
+    {{- toYaml .Values.worker_prompt_guard.networkPolicy.labels | nindent 4 }}
+  {{- end }}
+  {{- if .Values.worker_prompt_guard.networkPolicy.annotations }}
+  annotations: {{- toYaml .Values.worker_prompt_guard.networkPolicy.annotations | nindent 4 }}
+  {{- end }}
+spec:
+  {{- /* Required: an omitted podSelector defaults to `{}`, which would apply these rules to EVERY
+  pod in the release namespace instead of just this component's pods. */}}
+  podSelector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_prompt_guard") | nindent 6 }}
+  policyTypes: {{- toYaml .Values.worker_prompt_guard.networkPolicy.policyTypes | nindent 2 }}
+  {{- with .Values.worker_prompt_guard.networkPolicy.ingress }}
+  ingress: {{- toYaml . | nindent 2 }}
+  {{- end }}
+  {{- with .Values.worker_prompt_guard.networkPolicy.egress }}
+  egress: {{- toYaml . | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}

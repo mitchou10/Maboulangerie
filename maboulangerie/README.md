@@ -2,7 +2,7 @@
 
 ![Version: 0.21.0](https://img.shields.io/badge/Version-0.21.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 0.24.0](https://img.shields.io/badge/AppVersion-0.24.0-informational?style=flat-square)
 
-A Helm chart to deploy maboulangerie (frontend, backend and the OCR, pages, layout, entities, anonymiser, spreadsheet, tables, vlm, stt, tts and corners workers).
+A Helm chart to deploy maboulangerie (frontend, backend and the OCR, pages, layout, entities, anonymiser, spreadsheet, tables, vlm, stt, tts, corners and prompt-guard workers).
 
 ## Requirements
 
@@ -12,9 +12,9 @@ Kubernetes: `>=1.25.0-0`
 |------------|------|---------|
 | https://cloudnative-pg.github.io/charts | cnpg(cluster) | 0.8.1 |
 | oci://registry-1.docker.io/cloudpirates | redis(redis) | 0.27.9 |
-Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt**, le **worker tts** et le **worker corners** (désactivés par défaut), avec Redis (broker des
+Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt**, le **worker tts** le **worker corners** et le **worker prompt guard** (désactivés par défaut), avec Redis (broker des
 workers) en dépendance. Même structure que le chart `millefeuille` de dig-dig-doc : un bloc de values par composant
-(`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`, `worker_corners`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
+(`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`, `worker_corners`, `worker_prompt_guard`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
 est commun.
 
 ```bash
@@ -40,6 +40,7 @@ helm template maboulangerie ./maboulangerie -f <values de l'environnement>.yaml
 | Worker stt : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_stt.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_stt.envCm`, puis `worker_stt.enabled: true` |
 | Worker tts : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_tts.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_tts.envCm` (le bucket où le worker écrit l'audio), puis `worker_tts.enabled: true` |
 | Worker corners : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_corners.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_corners.envCm`, puis `worker_corners.enabled: true` |
+| Worker prompt guard : `MABOULANGERIE_API_KEY` (pas de S3) | `worker_prompt_guard.envSecret`, puis `worker_prompt_guard.enabled: true` |
 | Worker OCR : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` ; `S3_BUCKET` et `S3_ENDPOINT_URL` (le S3 qui contient les images à lire) | `worker_ocr.envSecret` / `worker_ocr.envCm` |
 
 Postgres n'est pas fourni par défaut : pointer `DATABASE_URL` vers une base existante, ou activer `cnpg` (CloudNativePG).
@@ -1813,6 +1814,210 @@ La CI (`lint-helm`) lint le chart avec chart-testing (`ct.yaml`). À chaque rele
 | worker_pages.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
 | worker_pages.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
 | worker_pages.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
+
+### WorkerPromptGuard
+
+#### General
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.affinity | object | `{}` | Affinity used for app pod. |
+| worker_prompt_guard.args | list | `[]` | Worker_prompt_guard container command args. |
+| worker_prompt_guard.automountServiceAccountToken | bool | `false` | Mount the ServiceAccount token into the app pods. Defaults to false so a compromised container holds no API credentials; the API server does not need the token unless the app actually talks to the Kubernetes API. Applied at pod level so it holds even when `serviceAccount.name` points at an SA that automounts. |
+| worker_prompt_guard.command | list | `[]` | Worker_prompt_guard container command. |
+| worker_prompt_guard.containerPort | string | `nil` | Worker_prompt_guard container port number. Set to `null`/`0` (and disable `service`/probes) for components that don't listen on any port (e.g. a queue consumer). |
+| worker_prompt_guard.containerPortName | string | `"http"` | Worker_prompt_guard container port name. |
+| worker_prompt_guard.deploymentType | string | `"Deployment"` | Workload kind to deploy the app as. One of "Deployment", "StatefulSet" or "DaemonSet" (validated at render time - an unknown value fails instead of producing a release with no workload). Use the top-level `jobs` / `cronjobs` maps for one-off or scheduled workloads. Some values only apply to certain kinds: `replicaCount`/`autoscaling` and `strategy` are Deployment-only (`autoscaling` also works on a StatefulSet), `volumeClaims`/`extraVolumeClaims` are StatefulSet-only, and `updateStrategy` covers StatefulSet and DaemonSet. |
+| worker_prompt_guard.dnsConfig | object | `{}` | Pod DNS configuration, merged with `dnsPolicy` by the kubelet. |
+| worker_prompt_guard.dnsPolicy | string | `""` (`ClusterFirstWithHostNet` when `hostNetwork` is true) | Pod DNS policy. Left empty, it defaults to `ClusterFirstWithHostNet` when `hostNetwork` is true (otherwise a hostNetwork pod silently stops resolving cluster DNS) and to the Kubernetes default `ClusterFirst` when it isn't. |
+| worker_prompt_guard.enableServiceLinks | bool | `false` | Inject the legacy `{SVC}_SERVICE_HOST`/`_PORT` environment variables for every Service in the namespace. Defaults to false: the variables are rarely used, leak the namespace's topology into every container, and can collide with the app's own configuration. Set to true only for an app that genuinely reads them. |
+| worker_prompt_guard.enabled | bool | `false` | Déploie le worker prompt guard (service `Prompt guard`, queue Celery `prompt-guard`) : il dit si un texte contient une injection de prompt, en français comme dans d'autres langues (Galvanize 3, un modèle ONNX de 563 Mo exécuté dans le worker, sur CPU). Désactivé par défaut : il demande une clé de worker (voir `envSecret`), pas de S3. Voir worker/prompt-guard/README.md. |
+| worker_prompt_guard.env | object | `{}` | Map or array of environment variables to inject into the app container (`valueFrom` supported). |
+| worker_prompt_guard.envCm | object | `{"CELERY_BROKER_URL":"redis://maboulangerie-redis:6379/0","CELERY_RESULT_BACKEND":"redis://maboulangerie-redis:6379/1","MABOULANGERIE_URL":"http://maboulangerie-backend"}` | Map of environment variables to inject into a configmap loaded by the app container (`valueFrom` not supported). |
+| worker_prompt_guard.envFrom | list | `[]` | Worker_prompt_guard container env variables loaded from configmap or secret reference. List or map (merged with `global.envFrom` above, global entries first); see `global.envFrom` for both forms. |
+| worker_prompt_guard.envSecret | object | `{}` | Map of environment variables to inject into a secret loaded by the app container (`valueFrom` not supported). Values placed here are stored in plain text in the values file AND in the Helm release secret, so use it for non-sensitive-but-secret-shaped config only. For real credentials prefer referencing a Secret you manage elsewhere via `envFrom`, or have an operator materialise it (see the `VaultStaticSecret` example under `extraObjects`). |
+| worker_prompt_guard.extraContainers | list | `[]` | Extra containers to add to the app pod as sidecars. |
+| worker_prompt_guard.extraPorts | list | `[]` | Worker_prompt_guard extra container ports. |
+| worker_prompt_guard.extraVolumeClaims | list | `[]` | Additional volumeClaims to add, concatenated with `volumeClaims` above at render time. |
+| worker_prompt_guard.extraVolumeMounts | list | `[]` | Additional volumeMounts to add, concatenated with `volumeMounts` above at render time. |
+| worker_prompt_guard.extraVolumes | list | `[]` | Additional volumes to add, concatenated with `volumes` above at render time (e.g. to mount a cert or config from a values override without repeating the chart's own volumes). |
+| worker_prompt_guard.hostAliases | list | `[]` | Host aliases that will be injected at pod-level into /etc/hosts. |
+| worker_prompt_guard.hostNetwork | bool | `false` | Share the host network namespace. Container ports then bind directly on the node, so they must not collide with anything else running there. |
+| worker_prompt_guard.hostPID | bool | `false` | Share the host PID namespace (lets the container see and signal host processes). |
+| worker_prompt_guard.imagePullSecrets | list | `[]` | Image credentials configuration. |
+| worker_prompt_guard.initContainers | list | `[]` | Init containers to add to the app pod. |
+| worker_prompt_guard.nodeSelector | object | `{}` | Default node selector for app. |
+| worker_prompt_guard.podAnnotations | object | `{}` | Annotations for the app deployed pods. |
+| worker_prompt_guard.podLabels | object | `{}` | Labels for the app deployed pods. |
+| worker_prompt_guard.podSecurityContext | object | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard. Rendered via `toYaml`, so any `PodSecurityContext` field is accepted. Adjust the UID/GID to whatever your image actually ships with - `runAsNonRoot` makes the kubelet refuse to start a container that would run as root, which is the intended failure mode rather than something to switch off. Set to `null` to omit the block entirely. |
+| worker_prompt_guard.priorityClassName | string | `""` | PriorityClass to schedule the pods with (e.g. `system-node-critical` for a node agent that must not be evicted under pressure). |
+| worker_prompt_guard.replicaCount | int | `1` | The number of application controller pods to run. Ignored when `deploymentType` is "DaemonSet" (one pod per node) or when `autoscaling.enabled` is true. |
+| worker_prompt_guard.revisionHistoryLimit | int | `10` | Revision history limit for the app. |
+| worker_prompt_guard.securityContext | object | `{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]},"privileged":false,"readOnlyRootFilesystem":true,"runAsGroup":1000,"runAsNonRoot":true,"runAsUser":1000}` | Container-level security context. Defaults to a hardened baseline that satisfies the `restricted` Pod Security Standard: no privilege escalation, no capabilities, immutable root filesystem. Rendered via `toYaml`, so any `SecurityContext` field is accepted. Note `readOnlyRootFilesystem` requires the app to write only to mounted volumes - the default `volumes`/`volumeMounts` below provide an `emptyDir` on /tmp for that reason. Set to `null` to omit the block entirely. |
+| worker_prompt_guard.terminationGracePeriodSeconds | int | `null` (Kubernetes default of 30) | Grace period, in seconds, given to the pod to shut down cleanly before it is killed. |
+| worker_prompt_guard.tolerations | list | `[]` | Default tolerations for app. |
+| worker_prompt_guard.topologySpreadConstraints | list | `[]` | Topology spread constraints used to spread the pods across failure domains. |
+| worker_prompt_guard.updateStrategy | object | `{}` | Update strategy applied when `deploymentType` is "StatefulSet" or "DaemonSet" (ignored for a Deployment, which uses `strategy` above). Rendered verbatim via `toYaml`, so it takes the native `StatefulSetUpdateStrategy`/`DaemonSetUpdateStrategy` shape of the selected kind; left empty, Kubernetes applies its own default (`RollingUpdate` for both). |
+| worker_prompt_guard.volumeClaims | list | `[]` | List of volumeClaims to add, rendered as the StatefulSet's `volumeClaimTemplates`. Requires `deploymentType: "StatefulSet"` - setting it on a Deployment or DaemonSet fails at render time rather than being silently dropped (use `volumes`/`extraVolumes` there instead). |
+| worker_prompt_guard.volumeMounts | list | `[{"mountPath":"/tmp","name":"tmp"}]` | List of mounts to add (normally used with `volumes` or `volumeClaims`). Prefer this for mounts the chart itself always needs; use `extraVolumeMounts` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to the `/tmp` mount backing the hardened `readOnlyRootFilesystem` default (see `volumes` above). |
+| worker_prompt_guard.volumes | list | `[{"emptyDir":{},"name":"tmp"}]` | List of volumes to add. Prefer this for volumes the chart itself always needs (e.g. security-hardening `emptyDir`s); use `extraVolumes` below for anything you add on top, so overriding one doesn't require repeating the other. Defaults to a `/tmp` `emptyDir`, which is what makes the default `securityContext.readOnlyRootFilesystem: true` usable - drop it only if you also relax that. Helm replaces lists wholesale rather than merging them, so overriding this key means restating the entries you want to keep. |
+
+#### Autoscaling
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.autoscaling.enabled | bool | `false` | Enable Horizontal Pod Autoscaler for the app. |
+| worker_prompt_guard.autoscaling.maxReplicas | int | `3` | Maximum number of replicas for the app. |
+| worker_prompt_guard.autoscaling.minReplicas | int | `1` | Minimum number of replicas for the app. |
+| worker_prompt_guard.autoscaling.targetCPUUtilizationPercentage | int | `80` | Average CPU utilization percentage for the app. |
+| worker_prompt_guard.autoscaling.targetMemoryUtilizationPercentage | int | `80` | Average memory utilization percentage for the app. |
+
+#### GrpcRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.grpcRoute.annotations | object | `{}` | Additional GRPCRoute annotations. |
+| worker_prompt_guard.grpcRoute.enabled | bool | `false` | Enable a GRPCRoute resource for this service. |
+| worker_prompt_guard.grpcRoute.hostnames | list | `[]` | Hostnames for the GRPCRoute to match. |
+| worker_prompt_guard.grpcRoute.labels | object | `{}` | Additional GRPCRoute labels. |
+| worker_prompt_guard.grpcRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the GRPCRoute to. |
+| worker_prompt_guard.grpcRoute.rules | list | `[]` | Routing rules for the GRPCRoute. |
+
+#### HttpRoute
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.httpRoute.annotations | object | `{}` | Additional HTTPRoute annotations. |
+| worker_prompt_guard.httpRoute.enabled | bool | `false` | Enable an HTTPRoute resource for this service. |
+| worker_prompt_guard.httpRoute.hostnames | list | `[]` | Hostnames for the HTTPRoute to match. |
+| worker_prompt_guard.httpRoute.labels | object | `{}` | Additional HTTPRoute labels. |
+| worker_prompt_guard.httpRoute.parentRefs | list | `[]` | Parent references (Gateways) to attach the HTTPRoute to. |
+| worker_prompt_guard.httpRoute.rules | list | `[]` | Routing rules for the HTTPRoute. |
+
+#### Image
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.image.digest | string | `""` | Image digest (`sha256:...`). When set it takes precedence over `tag`, pinning the exact image content so the same release can never resolve to a different build - preferred over a mutable tag for anything you deploy to production. |
+| worker_prompt_guard.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the app. |
+| worker_prompt_guard.image.registry | string | `"ghcr.io"` | Registry to use for the app. |
+| worker_prompt_guard.image.repository | string | `"mitchou10/maboulangerie/worker-prompt-guard"` | Repository to use for the app. |
+| worker_prompt_guard.image.tag | string | `""` | Tag to use for the app. Overrides the image tag whose default is the chart appVersion. |
+
+#### Ingress
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.ingress.annotations | object | `{}` | Additional ingress annotations. |
+| worker_prompt_guard.ingress.className | string | `""` | Defines which ingress controller will implement the resource. |
+| worker_prompt_guard.ingress.enabled | bool | `false` | Whether or not ingress should be enabled. |
+| worker_prompt_guard.ingress.hosts[0].name | string | `"domain.local"` | Name of the host record. |
+| worker_prompt_guard.ingress.hosts[0].paths | list | `[{"backend":{"portNumber":null,"serviceName":""},"path":"/","pathType":"Prefix"}]` | Paths of the host record to manage routing (avoids repeating the same host for multiple paths/backends). |
+| worker_prompt_guard.ingress.hosts[0].paths[0].backend.portNumber | string | `nil` | Port used by the backend service linked to the path (leave null to use the app service port). |
+| worker_prompt_guard.ingress.hosts[0].paths[0].backend.serviceName | string | `""` | Name of the backend service linked to the path (leave empty to use the app service). |
+| worker_prompt_guard.ingress.hosts[0].paths[0].path | string | `"/"` | Path of the host record to manage routing. |
+| worker_prompt_guard.ingress.hosts[0].paths[0].pathType | string | `"Prefix"` | Path type of the host record. |
+| worker_prompt_guard.ingress.labels | object | `{}` | Additional ingress labels. |
+| worker_prompt_guard.ingress.tls | list | `[]` | Enable TLS configuration. |
+
+#### Metrics
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.metrics.enabled | bool | `false` | Deploy metrics service. |
+| worker_prompt_guard.metrics.service.annotations | object | `{}` | Metrics service annotations. |
+| worker_prompt_guard.metrics.service.labels | object | `{}` | Metrics service labels. |
+| worker_prompt_guard.metrics.service.port | int | `9000` | Metrics service port. |
+| worker_prompt_guard.metrics.service.portName | string | `"metrics"` | Metrics service port name. |
+| worker_prompt_guard.metrics.service.targetPort | int | `9000` | Metrics service target port. |
+| worker_prompt_guard.metrics.service.type | string | `"ClusterIP"` | Type of metrics service to create. |
+| worker_prompt_guard.metrics.serviceMonitor.annotations | object | `{}` | Prometheus ServiceMonitor annotations. |
+| worker_prompt_guard.metrics.serviceMonitor.enabled | bool | `false` | Enable a prometheus ServiceMonitor. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].basicAuth.password | string | `""` | The secret in the service monitor namespace that contains the password for authentication. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].basicAuth.username | string | `""` | The secret in the service monitor namespace that contains the username for authentication. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.key | string | `""` | Secret key to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].bearerTokenSecret.name | string | `""` | Secret name to mount to read bearer token for scraping targets. The secret needs to be in the same namespace as the service monitor and accessible by the Prometheus Operator. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].honorLabels | bool | `false` | When true, honorLabels preserves the metric’s labels when they collide with the target’s labels. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].interval | string | `"30s"` | Prometheus ServiceMonitor interval. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].metricRelabelings | list | `[]` | Prometheus MetricRelabelConfigs to apply to samples before ingestion. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].path | string | `"/metrics"` | Path used by the Prometheus ServiceMonitor to scrape metrics. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].relabelings | list | `[]` | Prometheus RelabelConfigs to apply to samples before scraping. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].scheme | string | `""` | Prometheus ServiceMonitor scheme. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].scrapeTimeout | string | `"10s"` | Prometheus ServiceMonitor scrapeTimeout. If empty, Prometheus uses the global scrape timeout unless it is less than the target's scrape interval value in which the latter is used. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].selector | object | `{}` | Prometheus ServiceMonitor selector. |
+| worker_prompt_guard.metrics.serviceMonitor.endpoints[0].tlsConfig | object | `{}` | Prometheus ServiceMonitor tlsConfig. |
+| worker_prompt_guard.metrics.serviceMonitor.labels | object | `{}` | Prometheus ServiceMonitor labels. |
+
+#### NetworkPolicy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.networkPolicy.annotations | object | `{}` | Annotations to be added to the app NetworkPolicy. |
+| worker_prompt_guard.networkPolicy.create | bool | `false` | Create NetworkPolicy object for the app. The policy always selects this component's pods only (via its selector labels), never the whole namespace. |
+| worker_prompt_guard.networkPolicy.egress | list | `[]` | Egress rules for the NetworkPolicy object. |
+| worker_prompt_guard.networkPolicy.ingress | list | `[]` | Ingress rules for the NetworkPolicy object. |
+| worker_prompt_guard.networkPolicy.labels | object | `{}` | Labels to be added to the app NetworkPolicy. |
+| worker_prompt_guard.networkPolicy.policyTypes | list | `["Ingress"]` | Policy types used in the NetworkPolicy object. |
+
+#### Pdb
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.pdb.annotations | object | `{}` | Annotations to be added to app pdb. |
+| worker_prompt_guard.pdb.enabled | bool | `false` | Deploy a PodDisruptionBudget for the app |
+| worker_prompt_guard.pdb.labels | object | `{}` | Labels to be added to app pdb. |
+| worker_prompt_guard.pdb.maxUnavailable | string | `""` | Number of pods that are unavailable after eviction as number or percentage (eg.: 50%). Has higher precedence over `worker_prompt_guard.pdb.minAvailable`. |
+| worker_prompt_guard.pdb.minAvailable | string | `""` | Number of pods that are available after eviction as number or percentage (eg.: 50%). One of `minAvailable` / `maxUnavailable` must be set when `pdb.enabled` is true - a budget of 0 is the same as having no budget at all, so leaving both empty fails at render time. |
+
+#### Probes
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.probes.livenessProbe | string | `nil` |  |
+| worker_prompt_guard.probes.readinessProbe | string | `nil` |  |
+| worker_prompt_guard.probes.startupProbe | string | `nil` |  |
+
+#### Resources
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.resources.limits.memory | string | `"2Gi"` | Memory limit for the app. |
+| worker_prompt_guard.resources.requests.cpu | string | `"500m"` | CPU request for the app. ONNX Runtime uses several threads; a window of 512 tokens takes about 15 ms. |
+| worker_prompt_guard.resources.requests.memory | string | `"1Gi"` | Memory request for the app. The ONNX model is 563 MB (full precision): count about 1 GB once loaded. |
+
+#### Service
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.service.enabled | bool | `false` | Whether or not to create a Service for the app. Set to `false` for components that don't accept traffic (e.g. a queue consumer with no `containerPort`). |
+| worker_prompt_guard.service.extraPorts | list | `[]` | Extra service ports. |
+| worker_prompt_guard.service.nodePort | int | `null` (allocated by Kubernetes) | Port used when type is `NodePort` to expose the service on the given node port. Left empty, Kubernetes allocates one from the configured node-port range, which avoids two releases of this chart colliding on the same hardcoded port. |
+| worker_prompt_guard.service.port | int | `80` | Port used by the service. |
+| worker_prompt_guard.service.portName | string | `"http"` | Port name used by the service. |
+| worker_prompt_guard.service.protocol | string | `"TCP"` | Protocol used by the service. |
+| worker_prompt_guard.service.type | string | `"ClusterIP"` | Type of service to create for the app. |
+
+#### ServiceAccount
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.serviceAccount.annotations | object | `{}` | Annotations applied to created service account. |
+| worker_prompt_guard.serviceAccount.automountServiceAccountToken | bool | `false` | Should the service account access token be automount in the pod. |
+| worker_prompt_guard.serviceAccount.clusterRole.create | bool | `false` | Should the clusterRole be created. |
+| worker_prompt_guard.serviceAccount.clusterRole.rules | list | `[]` | ClusterRole rules associated with the service account. |
+| worker_prompt_guard.serviceAccount.create | bool | `false` | Create a service account. |
+| worker_prompt_guard.serviceAccount.enabled | bool | `false` | Enable the service account. |
+| worker_prompt_guard.serviceAccount.name | string | `""` | Service account name. |
+| worker_prompt_guard.serviceAccount.role.create | bool | `false` | Should the role be created. |
+| worker_prompt_guard.serviceAccount.role.rules | list | `[]` | Role rules associated with the service account. |
+
+#### Strategy
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| worker_prompt_guard.strategy.rollingUpdate.maxSurge | int | `1` | The maximum number of pods that can be scheduled above the desired number of pods. |
+| worker_prompt_guard.strategy.rollingUpdate.maxUnavailable | int | `1` | The maximum number of pods that can be unavailable during the update process. |
+| worker_prompt_guard.strategy.type | string | `"RollingUpdate"` | Strategy type used to replace old Pods by new ones, can be `Recreate` or `RollingUpdate`. Only applied when `deploymentType` is "Deployment". |
 
 ### WorkerSpreadsheet
 

@@ -45,6 +45,7 @@ jobs:
       worker_stt: ${{ steps.filter.outputs.worker_stt }}
       worker_tts: ${{ steps.filter.outputs.worker_tts }}
       worker_corners: ${{ steps.filter.outputs.worker_corners }}
+      worker_prompt_guard: ${{ steps.filter.outputs.worker_prompt_guard }}
       ci: ${{ steps.filter.outputs.ci }}
       helm: ${{ steps.filter.outputs.helm }}
       services: ${{ steps.services.outputs.services }}
@@ -91,6 +92,9 @@ jobs:
             worker_corners:
               - 'worker/corners/**'
               - 'sdk/**'
+            worker_prompt_guard:
+              - 'worker/prompt-guard/**'
+              - 'sdk/**'
             worker_entities:
               - 'worker/entities/**'
               - 'sdk/**'
@@ -116,6 +120,7 @@ jobs:
           WORKER_STT: ${{ steps.filter.outputs.worker_stt }}
           WORKER_TTS: ${{ steps.filter.outputs.worker_tts }}
           WORKER_CORNERS: ${{ steps.filter.outputs.worker_corners }}
+          WORKER_PROMPT_GUARD: ${{ steps.filter.outputs.worker_prompt_guard }}
           CI: ${{ steps.filter.outputs.ci }}
         run: |
           set -euo pipefail
@@ -161,6 +166,9 @@ jobs:
           fi
           if [ "$WORKER_CORNERS" = "true" ] || [ "$CI" = "true" ]; then
             add '{"name":"worker-corners","context":".","dockerfile":"worker/corners/Dockerfile","target":"runtime"}'
+          fi
+          if [ "$WORKER_PROMPT_GUARD" = "true" ] || [ "$CI" = "true" ]; then
+            add '{"name":"worker-prompt-guard","context":".","dockerfile":"worker/prompt-guard/Dockerfile","target":"runtime"}'
           fi
 
           echo "Images to build: $SERVICES"
@@ -213,7 +221,7 @@ jobs:
     uses: ./.github/workflows/lint.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.worker_tts == 'true' || needs.path-filter.outputs.worker_corners == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.worker_tts == 'true' || needs.path-filter.outputs.worker_corners == 'true' || needs.path-filter.outputs.worker_prompt_guard == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 
@@ -221,7 +229,7 @@ jobs:
     uses: ./.github/workflows/unit-tests.yml
     needs:
       - path-filter
-    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.worker_tts == 'true' || needs.path-filter.outputs.worker_corners == 'true' || needs.path-filter.outputs.ci == 'true' }}
+    if: ${{ needs.path-filter.outputs.frontend == 'true' || needs.path-filter.outputs.backend == 'true' || needs.path-filter.outputs.worker_ocr == 'true' || needs.path-filter.outputs.worker_pages == 'true' || needs.path-filter.outputs.worker_layout == 'true' || needs.path-filter.outputs.worker_entities == 'true' || needs.path-filter.outputs.worker_anonymiser == 'true' || needs.path-filter.outputs.worker_spreadsheet == 'true' || needs.path-filter.outputs.worker_tables == 'true' || needs.path-filter.outputs.worker_vlm == 'true' || needs.path-filter.outputs.worker_stt == 'true' || needs.path-filter.outputs.worker_tts == 'true' || needs.path-filter.outputs.worker_corners == 'true' || needs.path-filter.outputs.worker_prompt_guard == 'true' || needs.path-filter.outputs.ci == 'true' }}
     permissions:
       contents: read
 

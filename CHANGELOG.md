@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/mitchou10/Maboulangerie/compare/v0.22.0...v0.23.0) (2026-12-06)
+
+
+### Features
+
+* **backend:** wait and run times, state of the queues, place in line and time left ([77f877c](https://github.com/mitchou10/Maboulangerie/commit/77f877c2174be6698f4dfa4f8a2c0b4e2203a217)), closes [#64](https://github.com/mitchou10/Maboulangerie/issues/64)
+
 ## [0.22.0](https://github.com/mitchou10/Maboulangerie/compare/v0.21.0...v0.22.0) (2026-12-06)
 
 

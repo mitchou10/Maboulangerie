@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.4.0...frontend-v0.5.0) (2026-12-06)
+
+
+### Features
+
+* **frontend:** show the energy and the CO2 of the tasks, and the hardware of the workers ([33c1265](https://github.com/mitchou10/Maboulangerie/commit/33c1265ef2b430c2e2fd3c834c532d8c845213d9)), closes [#63](https://github.com/mitchou10/Maboulangerie/issues/63)
+
 ## [0.4.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.3.0...frontend-v0.4.0) (2026-12-02)
 
 

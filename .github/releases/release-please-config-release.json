@@ -196,6 +196,20 @@
         }
       ]
     },
+    "worker/prompt-guard": {
+      "release-type": "python",
+      "package-name": "worker-prompt-guard",
+      "component": "worker-prompt-guard",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-prompt-guard')].version"
+        }
+      ]
+    },
     "sdk": {
       "release-type": "python",
       "package-name": "maboulangerie-sdk",

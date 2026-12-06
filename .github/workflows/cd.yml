@@ -15,6 +15,7 @@ name: CD
 #                                   worker-stt-vX.Y.Z (worker/stt/CHANGELOG.md)
 #                                   worker-tts-vX.Y.Z (worker/tts/CHANGELOG.md)
 #                                   worker-corners-vX.Y.Z (worker/corners/CHANGELOG.md)
+#                                   worker-prompt-guard-vX.Y.Z (worker/prompt-guard/CHANGELOG.md)
 # Only the services that changed since their last release are bumped, each with its own
 # CHANGELOG/tag/version - but the three Docker images are always rebuilt together and tagged
 # with the global version, so a deployment always references one coherent set of images.
@@ -156,6 +157,9 @@ jobs:
           - name: worker-corners
             context: .
             dockerfile: worker/corners/Dockerfile
+          - name: worker-prompt-guard
+            context: .
+            dockerfile: worker/prompt-guard/Dockerfile
     with:
       IMAGE_NAME: ${{ needs.expose-vars.outputs.IMAGE_BASE }}/${{ matrix.service.name }}
       IMAGE_TAG: ${{ needs.release.outputs.version }}
@@ -190,7 +194,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [frontend, backend, worker-ocr, worker-pages, worker-layout, worker-entities, worker-anonymiser, worker-spreadsheet, worker-tables, worker-vlm, worker-stt, worker-tts, worker-corners]
+        service: [frontend, backend, worker-ocr, worker-pages, worker-layout, worker-entities, worker-anonymiser, worker-spreadsheet, worker-tables, worker-vlm, worker-stt, worker-tts, worker-corners, worker-prompt-guard]
     with:
       IMAGE: ${{ needs.expose-vars.outputs.IMAGE_BASE }}/${{ matrix.service }}:${{ needs.release.outputs.version }}
       FORMAT: table

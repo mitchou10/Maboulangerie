@@ -127,6 +127,28 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # The prompt-guard worker (Celery, on Redis): tells whether a text contains a prompt injection, in French
+  # and other languages, with Galvanize 3 (a 563 MB model that runs in the worker, on the CPU): the text
+  # never leaves the platform. The model is in the image. Not started by default: it needs a worker key
+  # (see worker-ocr), put in .env as MABOULANGERIE_API_KEY. No S3 needed. Then:
+  #   docker compose --profile prompt-guard up -d --build
+  worker-prompt-guard:
+    profiles: ["prompt-guard"]
+    build:
+      context: .
+      dockerfile: worker/prompt-guard/Dockerfile
+    environment:
+      MABOULANGERIE_URL: http://backend:8000
+      MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:

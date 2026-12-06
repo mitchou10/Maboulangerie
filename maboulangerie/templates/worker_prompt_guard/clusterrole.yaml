@@ -1,0 +1,10 @@
+{{- if and .Values.enabled .Values.worker_prompt_guard.enabled }}
+{{- if and .Values.worker_prompt_guard.serviceAccount.enabled .Values.worker_prompt_guard.serviceAccount.clusterRole.create .Values.worker_prompt_guard.serviceAccount.clusterRole.rules }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_prompt_guard") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_prompt_guard")) | nindent 4 }}
+rules: {{- toYaml .Values.worker_prompt_guard.serviceAccount.clusterRole.rules | nindent 0 }}
+{{- end }}
+{{- end }}

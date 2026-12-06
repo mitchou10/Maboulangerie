@@ -30,6 +30,7 @@ updates:
       - /worker/stt
       - /worker/tts
       - /worker/corners
+      - /worker/prompt-guard
     target-branch: dev
     schedule:
       interval: weekly
@@ -53,6 +54,7 @@ updates:
       - /worker/stt
       - /worker/tts
       - /worker/corners
+      - /worker/prompt-guard
     target-branch: dev
     schedule:
       interval: weekly

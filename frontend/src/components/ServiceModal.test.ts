@@ -45,6 +45,9 @@ const run: Task = {
   createdAt: "2026-12-04T10:00:00Z",
   startedAt: null,
   finishedAt: null,
+  energyKwh: null,
+  emissionsKg: null,
+  emissionsEstimated: null,
 };
 
 const stubs = {

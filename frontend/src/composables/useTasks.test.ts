@@ -90,4 +90,46 @@ describe("useTasks", () => {
     expect(isActive({ status: "succeeded" })).toBe(false);
     expect(isActive({ status: "failed" })).toBe(false);
   });
+
+  it("keeps null for a task that was not measured, and maps the measure of one that was", async () => {
+    const { fetchTask, listTasks } = useTasks();
+
+    stubFetch({ items: [rawTask()], total: 1 });
+    expect((await listTasks()).items[0]).toMatchObject({
+      energyKwh: null,
+      emissionsKg: null,
+      emissionsEstimated: null,
+    });
+
+    stubFetch({
+      ...rawTask({ status: "succeeded", energy_kwh: 0.000002, emissions_kg: 1e-7, emissions_estimated: true }),
+      input: null,
+      params: null,
+      output: null,
+      worker_instance: "w-1",
+      emissions: {
+        energy_kwh: 0.000002,
+        emissions_kg: 1e-7,
+        cpu_energy_kwh: 0.0000015,
+        ram_energy_kwh: 0.0000005,
+        cpu_utilisation_percent: 91,
+        ram_peak_bytes: 500000000,
+        estimated: true,
+        country_iso_code: "FRA",
+      },
+    });
+    const detail = await fetchTask("t1");
+
+    expect(detail).toMatchObject({ energyKwh: 0.000002, emissionsEstimated: true, workerInstance: "w-1" });
+    expect(detail.emissions).toMatchObject({
+      cpuEnergyKwh: 0.0000015,
+      gpuEnergyKwh: null,
+      durationSeconds: null,
+      ramPeakBytes: 500000000,
+      countryIsoCode: "FRA",
+    });
+
+    stubFetch({ ...rawTask(), input: null, params: null, output: null });
+    expect((await fetchTask("t1")).emissions).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@
 import TaskStatusBadge from "@/components/TaskStatusBadge.vue";
 import type { Task } from "@/composables/useTasks";
 import { formatAgo } from "@/utils/time";
+import { formatEmissions, formatEnergy } from "@/utils/units";
 
 defineProps<{ tasks: Task[] }>();
 const emit = defineEmits<{ select: [task: Task] }>();
@@ -42,6 +43,10 @@ function duration(task: Task): string | null {
                 <template v-if="task.progressMessage">— {{ task.progressMessage }}</template>
               </p>
               <p v-if="task.error" class="fr-text--sm fr-error-text fr-mb-0">{{ task.error }}</p>
+              <p v-if="task.energyKwh !== null" class="fr-text--xs fr-text-mention--grey fr-mb-0 fr-mt-1v">
+                {{ task.emissionsEstimated === false ? "" : "≈ " }}{{ formatEnergy(task.energyKwh) }}
+                · {{ formatEmissions(task.emissionsKg) }}
+              </p>
             </div>
             <div class="fr-card__start">
               <TaskStatusBadge :status="task.status" />

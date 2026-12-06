@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
-import type { TaskStats } from "@/composables/useTaskStats";
+import { type TaskStats, noEmissions } from "@/composables/useTaskStats";
 
 import TasksDashboardPage from "./TasksDashboardPage.vue";
 
@@ -22,9 +22,10 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
   successRate: 0.7,
   averageDurationSeconds: 2.5,
   p95DurationSeconds: 4,
+  emissions: noEmissions(),
   timeline: [
-    { day: "2026-12-03", total: 4, succeeded: 3, failed: 1 },
-    { day: "2026-12-04", total: 6, succeeded: 4, failed: 2 },
+    { day: "2026-12-03", total: 4, succeeded: 3, failed: 1, energyKwh: 0, emissionsKg: 0 },
+    { day: "2026-12-04", total: 6, succeeded: 4, failed: 2, energyKwh: 0, emissionsKg: 0 },
   ],
   services: [
     {
@@ -36,6 +37,7 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       failed: 3,
       averageDurationSeconds: 2.5,
       p95DurationSeconds: 4,
+      emissions: noEmissions(),
     },
   ],
   tasks: [
@@ -52,6 +54,7 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       p95DurationSeconds: 4,
       maxDurationSeconds: 5,
       lastUsedAt: new Date().toISOString(),
+      emissions: noEmissions(),
     },
     {
       serviceId: "s1",
@@ -66,6 +69,7 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       p95DurationSeconds: null,
       maxDurationSeconds: null,
       lastUsedAt: new Date().toISOString(),
+      emissions: noEmissions(),
     },
   ],
   recentFailures: [
@@ -81,6 +85,9 @@ const stats = (overrides: Partial<TaskStats> = {}): TaskStats => ({
       createdAt: "2026-12-04T10:00:00Z",
       startedAt: null,
       finishedAt: "2026-12-04T10:00:03Z",
+      energyKwh: null,
+      emissionsKg: null,
+      emissionsEstimated: null,
     },
   ],
   ...overrides,
@@ -199,5 +206,72 @@ describe("TasksDashboardPage", () => {
     await flushPromises();
 
     expect(wrapper.text()).toContain("Aucune tâche sur cette période");
+  });
+
+  describe("consumption", () => {
+    const measured = (energyKwh: number, measuredCount: number) => ({
+      ...noEmissions(),
+      measured: measuredCount,
+      estimated: measuredCount,
+      energyKwh,
+      emissionsKg: energyKwh / 20,
+      cpuEnergyKwh: energyKwh,
+      averageEnergyKwh: energyKwh / measuredCount,
+      averageEmissionsKg: energyKwh / 20 / measuredCount,
+      averageCpuUtilisationPercent: 70,
+      p95RamPeakBytes: 2 * 1024 ** 3,
+    });
+
+    const withConsumption = () => {
+      const base = stats();
+      return stats({
+        emissions: measured(0.004, 8),
+        timeline: base.timeline.map((d, i) => ({ ...d, energyKwh: 0.002 * (i + 1), emissionsKg: 0.0001 * (i + 1) })),
+        services: [{ ...base.services[0], emissions: measured(0.004, 8) }],
+        tasks: [
+          { ...base.tasks[0], emissions: measured(0.001, 3) },
+          { ...base.tasks[1], emissions: measured(0.003, 5) },
+        ],
+      });
+    };
+
+    it("gives the totals of the period and how many of the finished tasks were measured", async () => {
+      fetchTaskStats.mockResolvedValue(withConsumption());
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      const text = wrapper.find("#consumption-title").element.parentElement!.textContent!.replace(/\s+/g, " ");
+      expect(text).toContain("4 Wh");
+      expect(text).toContain("200 mgCO₂e");
+      expect(text).toContain("80 % des tâches terminées sont mesurées (8 sur 10)");
+      expect(text).toContain("8 sur 8 estimées");
+    });
+
+    it("ranks the tasks by consumption and draws the emissions of each day with a text alternative", async () => {
+      fetchTaskStats.mockResolvedValue(withConsumption());
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      const ranked = wrapper.findAll(".consumption__table")[0].findAll("tbody th").map((th) => th.text());
+      expect(ranked).toEqual(["OCR · classify", "OCR · ocr"]);
+      expect(wrapper.findAll(".dashboard__segment--co2")).toHaveLength(2);
+      expect(wrapper.text()).toContain("Voir les valeurs jour par jour");
+    });
+
+    it("says nothing was measured instead of showing zeros", async () => {
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("Aucune tâche mesurée sur cette période");
+      expect(wrapper.find(".consumption__table").exists()).toBe(false);
+    });
+
+    it("reminds that these are orders of magnitude", async () => {
+      fetchTaskStats.mockResolvedValue(withConsumption());
+      const wrapper = mount(TasksDashboardPage, { global: { stubs } });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain("ordres de grandeur");
+    });
   });
 });

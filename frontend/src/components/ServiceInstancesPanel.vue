@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // Les instances d'un service : vivante ou non (dernier heartbeat récent), version, ancienneté du
 // dernier battement. Paginé ; ne change pas tout seul, le bouton recharge.
-import { onMounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 
 import PaginationBar from "@/components/PaginationBar.vue";
 import { type ServiceInstance, useAdminServices } from "@/composables/useAdminServices";
 import { PAGE_SIZE } from "@/composables/useGroups";
+import { describeCapacity, readHardware, totalCapacity } from "@/utils/hardware";
 import { formatAgo } from "@/utils/time";
+import { formatBytes } from "@/utils/units";
 
 const props = defineProps<{ serviceId: string }>();
 const emit = defineEmits<{ refreshed: [] }>();
@@ -38,6 +40,12 @@ async function onReload() {
   emit("refreshed");
 }
 
+// Ce que les instances vivantes de la page apportent ensemble, d'après ce qu'elles ont annoncé.
+const capacity = computed(() =>
+  totalCapacity(instances.value.filter((i) => i.alive).map((i) => i.info)),
+);
+const aliveCount = computed(() => instances.value.filter((i) => i.alive).length);
+
 watch(page, load);
 onMounted(load);
 </script>
@@ -54,7 +62,20 @@ onMounted(load);
     <p v-else-if="instances.length === 0" class="fr-text-mention--grey fr-mt-2w">
       Aucune instance enregistrée. Un worker équipé du SDK et d'une clé d'API apparaîtra ici.
     </p>
-    <ul v-else class="service-instances__list">
+    <p v-if="aliveCount > capacity.unknown" class="fr-text--sm fr-mt-2w fr-mb-0">
+      <strong>Capacité annoncée :</strong>
+      {{ aliveCount }} instance{{ aliveCount > 1 ? "s" : "" }} vivante{{ aliveCount > 1 ? "s" : "" }},
+      {{ capacity.cores }} cœur{{ capacity.cores > 1 ? "s" : "" }},
+      {{ formatBytes(capacity.ramBytes) }} de mémoire<template v-if="capacity.gpus > 0">,
+      {{ capacity.gpus }} GPU</template>
+      <span v-if="capacity.unknown > 0" class="fr-text-mention--grey">
+        ({{ capacity.unknown }} sans matériel renseigné)
+      </span>
+      <span v-if="total > instances.length" class="fr-text-mention--grey">
+        — sur les instances de cette page
+      </span>
+    </p>
+    <ul v-if="!loading && !error && instances.length > 0" class="service-instances__list">
       <li v-for="instance in instances" :key="instance.instanceId" class="service-instances__item">
         <DsfrBadge
           :label="instance.alive ? 'Vivante' : 'Muette'"
@@ -68,6 +89,16 @@ onMounted(load);
         <span class="fr-text--sm fr-text-mention--grey">
           dernier battement {{ formatAgo(instance.lastHeartbeatAt) }}
         </span>
+        <p class="service-instances__hardware fr-text--sm fr-mb-0">
+          <template v-if="readHardware(instance.info)">
+            <strong>{{ readHardware(instance.info)?.cpuModel ?? "Processeur non renseigné" }}</strong>
+            — {{ describeCapacity(readHardware(instance.info)!) }}
+            <template v-for="gpu in readHardware(instance.info)?.gpus" :key="gpu.model">
+              — GPU {{ gpu.model }}<template v-if="gpu.memoryBytes"> ({{ formatBytes(gpu.memoryBytes) }})</template>
+            </template>
+          </template>
+          <span v-else class="fr-text-mention--grey">Matériel : Non renseigné</span>
+        </p>
       </li>
     </ul>
     <PaginationBar v-model="page" :total="total" :page-size="PAGE_SIZE" />
@@ -99,6 +130,10 @@ onMounted(load);
   padding: 0.5rem 0.75rem;
   border-radius: 0.5rem;
   background: var(--background-alt-grey);
+}
+
+.service-instances__hardware {
+  flex-basis: 100%;
 }
 
 .service-instances__id {

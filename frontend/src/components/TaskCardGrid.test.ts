@@ -17,6 +17,9 @@ const task = (overrides: Partial<Task> = {}): Task => ({
   createdAt: new Date().toISOString(),
   startedAt: null,
   finishedAt: null,
+  energyKwh: null,
+  emissionsKg: null,
+  emissionsEstimated: null,
   ...overrides,
 });
 
@@ -69,5 +72,23 @@ describe("TaskCardGrid", () => {
     await wrapper.findAll("button")[1].trigger("click");
 
     expect((wrapper.emitted("select")![0][0] as Task).id).toBe("b");
+  });
+
+  it("shows the consumption of a measured task, marked as an estimate when it is one", () => {
+    const wrapper = mount(TaskCardGrid, {
+      props: {
+        tasks: [task({ status: "succeeded", energyKwh: 2.5e-6, emissionsKg: 1.2e-7, emissionsEstimated: true })],
+      },
+      global: { stubs },
+    });
+
+    expect(wrapper.text()).toContain("≈ 2,5 mWh");
+    expect(wrapper.text()).toContain("120 µgCO₂e");
+  });
+
+  it("shows nothing about the consumption of a task that was not measured", () => {
+    const wrapper = mount(TaskCardGrid, { props: { tasks: [task()] }, global: { stubs } });
+
+    expect(wrapper.text()).not.toContain("Wh");
   });
 });

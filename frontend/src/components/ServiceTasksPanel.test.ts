@@ -17,6 +17,9 @@ const task = (id: string, overrides: Partial<Task> = {}): Task => ({
   createdAt: new Date().toISOString(),
   startedAt: "2026-12-04T10:00:00Z",
   finishedAt: "2026-12-04T10:00:03Z",
+  energyKwh: null,
+  emissionsKg: null,
+  emissionsEstimated: null,
   ...overrides,
 });
 

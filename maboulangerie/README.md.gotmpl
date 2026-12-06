@@ -5,9 +5,9 @@
 {{ template "chart.description" . }}
 
 {{ template "chart.requirementsSection" . }}
-Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt**, le **worker tts** et le **worker corners** (désactivés par défaut), avec Redis (broker des
+Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt**, le **worker tts**, le **worker corners** et le **worker classify** (désactivés par défaut), avec Redis (broker des
 workers) en dépendance. Même structure que le chart `millefeuille` de dig-dig-doc : un bloc de values par composant
-(`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`, `worker_corners`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
+(`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`, `worker_corners`, `worker_classify`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
 est commun.
 
 ```bash
@@ -26,6 +26,7 @@ helm template maboulangerie ./maboulangerie -f <values de l'environnement>.yaml
 | Worker pages : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_pages.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_pages.envCm`, puis `worker_pages.enabled: true` |
 | Worker layout : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_layout.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_layout.envCm`, puis `worker_layout.enabled: true` |
 | Worker entities : `MABOULANGERIE_API_KEY` | `worker_entities.envSecret`, puis `worker_entities.enabled: true` |
+| Worker classify : `MABOULANGERIE_API_KEY` | `worker_classify.envSecret`, puis `worker_classify.enabled: true` |
 | Worker anonymiser : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_anonymiser.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_anonymiser.envCm`, puis `worker_anonymiser.enabled: true` |
 | Worker spreadsheet : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_spreadsheet.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_spreadsheet.envCm`, puis `worker_spreadsheet.enabled: true` |
 | Worker tables : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_tables.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_tables.envCm`, puis `worker_tables.enabled: true` |

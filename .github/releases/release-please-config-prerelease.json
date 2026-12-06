@@ -199,6 +199,20 @@
         }
       ]
     },
+    "worker/classify": {
+      "release-type": "python",
+      "package-name": "worker-classify",
+      "component": "worker-classify",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0-rc.1",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-classify')].version"
+        }
+      ]
+    },
     "sdk": {
       "release-type": "python",
       "package-name": "maboulangerie-sdk",

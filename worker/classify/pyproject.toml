@@ -1,0 +1,50 @@
+[project]
+name = "worker-classify"
+version = "0.1.0"
+description = "Maboulangerie classify worker (Celery): zero-shot text classification with GLiClass"
+readme = "README.md"
+# Tested on Python 3.12, which is also what the CI runs.
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "celery[redis]>=5.4",
+    # Knowledgator's GLiClass (local inference with PyTorch).
+    "gliclass>=0.1.22",
+    # Listed here, although `gliclass` brings it: `tool.uv.sources` only applies to the direct
+    # dependencies, and this is what makes the whole resolution take the CPU build below.
+    "torch>=2.1",
+    "maboulangerie-sdk[carbon]",
+]
+
+[tool.uv.sources]
+# Not on an index yet: installed from this repository (see the Dockerfile, which builds from the
+# repository root so that ../../sdk is available).
+maboulangerie-sdk = { path = "../../sdk" }
+# The CPU build of PyTorch on Linux: the default wheel of PyPI ships CUDA libraries (several GB) that
+# this worker never uses.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+    "pytest>=8.3",
+    "jsonschema>=4.26.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]

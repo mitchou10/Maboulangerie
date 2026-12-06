@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_classify.enabled }}
+{{- if eq .Values.worker_classify.deploymentType "Deployment" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_classify") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_classify")) | nindent 4 }}
+spec:
+  {{- if not .Values.worker_classify.autoscaling.enabled }}
+  replicas: {{ .Values.worker_classify.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_classify.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_classify") | nindent 6 }}
+  strategy:
+    type: {{ .Values.worker_classify.strategy.type }}
+    {{- if eq .Values.worker_classify.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxUnavailable: {{ .Values.worker_classify.strategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.worker_classify.strategy.rollingUpdate.maxSurge }}
+    {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_classify" "component" .Values.worker_classify) | nindent 4 }}
+{{- end }}
+{{- end }}

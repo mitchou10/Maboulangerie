@@ -1,0 +1,12 @@
+# Used because the build context is the repository root (see the Dockerfile): keep only what the
+# image needs.
+*
+!sdk/
+!worker/classify/
+
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/tests

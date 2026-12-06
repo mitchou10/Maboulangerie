@@ -1,0 +1,18 @@
+{{- if and .Values.enabled .Values.worker_classify.enabled }}
+{{- if eq .Values.worker_classify.deploymentType "DaemonSet" }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_classify") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_classify")) | nindent 4 }}
+spec:
+  revisionHistoryLimit: {{ .Values.worker_classify.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_classify") | nindent 6 }}
+  {{- with .Values.worker_classify.updateStrategy }}
+  updateStrategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_classify" "component" .Values.worker_classify) | nindent 4 }}
+{{- end }}
+{{- end }}

@@ -127,6 +127,29 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # The classify worker (Celery, on Redis): classifies a text among the classes it is given (a name and
+  # a definition each), in French and other languages, with GLiClass (a 288 M parameters model that
+  # runs in the worker, on the CPU): the text never leaves the platform. The model (about 1 GB) is in
+  # the image. Not started by default: it needs a worker key (see worker-ocr), put in .env as
+  # MABOULANGERIE_API_KEY. No S3 needed. Then:
+  #   docker compose --profile classify up -d --build
+  worker-classify:
+    profiles: ["classify"]
+    build:
+      context: .
+      dockerfile: worker/classify/Dockerfile
+    environment:
+      MABOULANGERIE_URL: http://backend:8000
+      MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    depends_on:
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     environment:

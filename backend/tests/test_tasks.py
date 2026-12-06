@@ -710,3 +710,266 @@ async def test_a_simple_task_without_a_usable_broker_is_refused(monkeypatch, url
 
     with pytest.raises(RuntimeError):
         await task_dispatch.TaskDispatcher().send("task-1", "ocr", "simple")
+
+
+# --- what a worker measured: energy, CO2, CPU, RAM, GPU ----------------------------------------
+
+MEASURE = {
+    "energy_kwh": 0.0004,
+    "emissions_kg": 0.00002,
+    "duration_seconds": 3.5,
+    "cpu_energy_kwh": 0.0003,
+    "ram_energy_kwh": 0.00005,
+    "gpu_energy_kwh": 0.00005,
+    "cpu_power_watts": 28.5,
+    "ram_power_watts": 4.0,
+    "gpu_power_watts": 12.0,
+    "cpu_utilisation_percent": 85.5,
+    "ram_peak_bytes": 512_000_000,
+    "estimated": True,
+    "country_iso_code": "FRA",
+    "codecarbon_version": "3.0.0",
+}
+
+
+async def _run(
+    client: httpx.AsyncClient, service: dict, how: str = "complete", **body: object
+) -> dict:
+    """A task that a worker takes and finishes with `body` (the output, or the error, and the
+    measure); what the person who asked reads back."""
+    task = await _task(client, service)
+    base, headers = f"/api/registry/tasks/{task['id']}", service["headers"]
+    await client.post(f"{base}/start", headers=headers)
+    payload = {"output": {"pages": []}, **body} if how == "complete" else {"error": "boom", **body}
+    await client.post(f"{base}/{how}", json=payload, headers=headers)
+    sign_in_as(ADMIN, is_admin=True)
+    return (await client.get(f"/api/tasks/{task['id']}")).json()
+
+
+async def test_a_worker_sends_what_it_measured_when_it_completes_a_task(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+
+    task = await _run(client, service, emissions=MEASURE)
+
+    assert task["status"] == "succeeded"
+    assert (task["energy_kwh"], task["emissions_kg"]) == (0.0004, 0.00002)
+    assert task["emissions_estimated"] is True
+    assert task["emissions"] == MEASURE
+    # The list shows the totals, not the whole measure.
+    listed = (await client.get("/api/tasks", params={"service_id": service["id"]})).json()
+    [summary] = listed["items"]
+    assert summary["energy_kwh"] == 0.0004 and "emissions" not in summary
+
+
+async def test_a_task_that_fails_has_consumed_energy_too(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+
+    task = await _run(client, service, "fail", emissions=MEASURE)
+
+    assert (task["status"], task["error"]) == ("failed", "boom")
+    assert task["energy_kwh"] == 0.0004 and task["emissions"]["cpu_energy_kwh"] == 0.0003
+
+
+async def test_a_task_off_contract_keeps_its_measure(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+
+    task = await _run(client, service, output={"nope": 1}, emissions=MEASURE)
+
+    assert task["status"] == "failed" and "output" in task["error"]
+    assert task["energy_kwh"] == 0.0004
+
+
+async def test_a_task_with_no_measure_has_none_and_nothing_changes(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+
+    task = await _run(client, service)
+
+    assert task["status"] == "succeeded"
+    assert task["energy_kwh"] is None and task["emissions_kg"] is None
+    assert task["emissions_estimated"] is None and task["emissions"] is None
+
+
+async def test_only_the_energy_and_the_co2_are_required_and_unknown_fields_are_ignored(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+
+    task = await _run(
+        client, service, emissions={"energy_kwh": 1, "emissions_kg": 2, "future_field": "x"}
+    )
+
+    assert task["emissions"] == {
+        "energy_kwh": 1,
+        "emissions_kg": 2,
+        **{key: None for key in MEASURE if key not in ("energy_kwh", "emissions_kg")},
+    }
+
+
+@pytest.mark.parametrize(
+    "measure",
+    [
+        {"energy_kwh": -1, "emissions_kg": 0},  # negative
+        {"emissions_kg": 1},  # no energy
+        {"energy_kwh": "a lot", "emissions_kg": 1},  # not a number
+        {"energy_kwh": 1, "emissions_kg": 1, "ram_peak_bytes": -5},
+        {"energy_kwh": 1, "emissions_kg": 1, "estimated": "maybe"},
+        {"energy_kwh": 1, "emissions_kg": 1, "country_iso_code": "x" * 50},
+        "not an object",
+        [1, 2],
+        42,
+    ],
+)
+async def test_a_measure_that_is_off_never_keeps_the_task_from_completing(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher, measure: object
+) -> None:
+    service = await _service(client)
+
+    done = await _run(client, service, emissions=measure)
+    failed = await _run(client, service, "fail", emissions=measure)
+
+    for task, status in ((done, "succeeded"), (failed, "failed")):
+        assert task["status"] == status  # the output / the error went through
+        assert task["energy_kwh"] is None and task["emissions"] is None
+
+
+async def test_an_infinite_measure_is_ignored_too(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    task = await _task(client, service)
+    base, headers = f"/api/registry/tasks/{task['id']}", service["headers"]
+    await client.post(f"{base}/start", headers=headers)
+    # JSON that Python writes for an infinite float, which a worker could send.
+    body = '{"output": {"pages": []}, "emissions": {"energy_kwh": Infinity, "emissions_kg": 1}}'
+
+    done = await client.post(
+        f"{base}/complete", content=body, headers={**headers, "Content-Type": "application/json"}
+    )
+
+    assert done.status_code == 204
+    sign_in_as(ADMIN, is_admin=True)
+    read = (await client.get(f"/api/tasks/{task['id']}")).json()
+    assert read["status"] == "succeeded" and read["energy_kwh"] is None
+
+
+async def test_the_worker_that_took_a_task_is_kept_on_it(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    other = await _service(client)
+    registered = await client.post(
+        "/api/registry/register",
+        json={"service": service["name"], "queue": service["queue"]},
+        headers=service["headers"],
+    )
+    instance = registered.json()["instance_id"]
+    foreign = (
+        await client.post(
+            "/api/registry/register",
+            json={"service": other["name"], "queue": other["queue"]},
+            headers=other["headers"],
+        )
+    ).json()["instance_id"]
+
+    async def taken_by(instance_id: str | None) -> dict:
+        task = await _task(client, service)
+        url = f"/api/registry/tasks/{task['id']}/start"
+        body = {"instance_id": instance_id} if instance_id else None
+        assert (await client.post(url, json=body, headers=service["headers"])).status_code == 200
+        sign_in_as(ADMIN, is_admin=True)
+        return (await client.get(f"/api/tasks/{task['id']}")).json()
+
+    assert (await taken_by(instance))["worker_instance"] == instance
+    # No body, an instance nobody registered, or one of another service: nothing is kept.
+    assert (await taken_by(None))["worker_instance"] is None
+    assert (await taken_by("made-up"))["worker_instance"] is None
+    assert (await taken_by(foreign))["worker_instance"] is None
+
+
+async def test_the_dashboard_adds_up_what_was_measured_and_skips_what_was_not(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    sign_in_as(ADMIN, is_admin=True)
+    small = {"energy_kwh": 0.001, "emissions_kg": 0.0001, "cpu_energy_kwh": 0.0008}
+    big = {
+        "energy_kwh": 0.003,
+        "emissions_kg": 0.0003,
+        "ram_peak_bytes": 2_000,
+        "cpu_utilisation_percent": 50,
+        "estimated": True,
+    }
+    await _run(client, service, emissions=small)
+    await _run(client, service, "fail", emissions=big)  # a failed task consumed too
+    await _run(client, service)  # not measured: left out, not counted as zero
+    pending = await _task(client, service)  # not even started
+    assert pending["status"] == "pending"
+    sign_in_as(ADMIN, is_admin=True)
+    mine = {"scope": "all", "days": 1}
+    stats = (await client.get("/api/tasks/stats", params=mine)).json()
+
+    [kind] = [k for k in stats["tasks"] if k["service_id"] == service["id"] and k["task_name"]]
+    emissions = kind["emissions"]
+    assert kind["total"] == 4 and emissions["measured"] == 2 and emissions["estimated"] == 1
+    assert emissions["energy_kwh"] == pytest.approx(0.004)
+    assert emissions["emissions_kg"] == pytest.approx(0.0004)
+    assert emissions["cpu_energy_kwh"] == pytest.approx(0.0008)
+    # Per measured task: 2 of 4 tasks, so 0.002 and not 0.001.
+    assert emissions["average_energy_kwh"] == pytest.approx(0.002)
+    assert emissions["average_emissions_kg"] == pytest.approx(0.0002)
+    assert emissions["average_cpu_utilisation_percent"] == 50
+    assert emissions["max_ram_peak_bytes"] == 2_000 and emissions["p95_ram_peak_bytes"] == 2_000
+    [row] = [s for s in stats["services"] if s["service_id"] == service["id"]]
+    assert row["emissions"]["measured"] == 2
+    assert row["emissions"]["energy_kwh"] == pytest.approx(0.004)
+    # The platform total adds up every service the tests created: at least these two tasks.
+    assert stats["emissions"]["measured"] >= 2
+    assert stats["emissions"]["energy_kwh"] >= 0.004
+    today = stats["timeline"][-1]
+    assert today["energy_kwh"] >= 0.004 and today["emissions_kg"] >= 0.0004
+
+
+async def test_a_service_nobody_measured_has_empty_emissions_not_zero_averages(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    person = _email("admin")
+    await _tasks_in_states(client, service, person, "succeeded", "failed")
+
+    stats = (await client.get("/api/tasks/stats")).json()
+
+    [kind] = stats["tasks"]
+    assert kind["emissions"]["measured"] == 0
+    assert kind["emissions"]["energy_kwh"] == 0
+    assert kind["emissions"]["average_energy_kwh"] is None
+    assert kind["emissions"]["average_emissions_kg"] is None
+    assert kind["emissions"]["max_ram_peak_bytes"] is None
+    assert stats["emissions"]["measured"] == 0
+    assert stats["timeline"][-1]["energy_kwh"] == 0
+
+
+async def test_people_only_add_up_their_own_measured_tasks(
+    client: httpx.AsyncClient, dispatcher: FakeDispatcher
+) -> None:
+    service = await _service(client)
+    mine, someone = _email("mine"), _email("someone")
+    for person in (mine, someone):
+        sign_in_as(person, is_admin=True)
+        task = (await _create(client, service)).json()
+        base, headers = f"/api/registry/tasks/{task['id']}", service["headers"]
+        await client.post(f"{base}/start", headers=headers)
+        body = {"output": {"pages": []}, "emissions": {"energy_kwh": 1, "emissions_kg": 1}}
+        await client.post(f"{base}/complete", json=body, headers=headers)
+
+    sign_in_as(mine, is_admin=True)
+    stats = (await client.get("/api/tasks/stats")).json()
+
+    assert stats["emissions"]["measured"] == 1 and stats["emissions"]["energy_kwh"] == 1

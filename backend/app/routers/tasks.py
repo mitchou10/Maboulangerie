@@ -24,6 +24,7 @@ from app.core.security.factory import RequestContext, get_current_user
 from app.core.service_access import can_use_service
 from app.core.service_tasks import find_definition
 from app.core.task_dispatch import Dispatcher
+from app.core.task_emissions import emission_aggregates, emissions_stats, read_emissions
 from app.db import get_db
 from app.models.service import Service
 from app.models.task import Task, TaskLog, TaskStatus
@@ -78,6 +79,9 @@ def to_summary(task: Task, service_name: str) -> dict:
         "created_at": task.created_at,
         "started_at": task.started_at,
         "finished_at": task.finished_at,
+        "energy_kwh": task.energy_kwh,
+        "emissions_kg": task.emissions_kg,
+        "emissions_estimated": task.emissions_estimated,
     }
 
 
@@ -251,8 +255,21 @@ async def task_stats(
         )
     ).one()
 
+    overall_emissions = (await db.execute(select(*emission_aggregates()).where(*conditions))).one()
+
     per_day: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     day = func.date_trunc("day", func.timezone("UTC", Task.created_at))
+    # What was measured, by the day the tasks were asked (sums skip the tasks with no measure).
+    measured_per_day = {
+        row[0].date(): (row[1] or 0, row[2] or 0)
+        for row in (
+            await db.execute(
+                select(day, func.sum(Task.energy_kwh), func.sum(Task.emissions_kg))
+                .where(*conditions)
+                .group_by(day)
+            )
+        ).all()
+    }
     for row in (
         await db.execute(
             select(day, Task.status, func.count()).where(*conditions).group_by(day, Task.status)
@@ -269,6 +286,8 @@ async def task_stats(
                 total=sum(counted.values()),
                 succeeded=counted["succeeded"],
                 failed=counted["failed"],
+                energy_kwh=measured_per_day.get(current, (0, 0))[0],
+                emissions_kg=measured_per_day.get(current, (0, 0))[1],
             )
         )
 
@@ -285,6 +304,7 @@ async def task_stats(
             failed=row.failed,
             average_duration_seconds=row.average,
             p95_duration_seconds=row.p95,
+            emissions=emissions_stats(row),
         )
         for row in (
             await db.execute(
@@ -297,6 +317,7 @@ async def task_stats(
                     failed_n.label("failed"),
                     func.avg(duration).filter(finished_ok).label("average"),
                     p95_sql.label("p95"),
+                    *emission_aggregates(),
                 )
                 .join(Task, Task.service_id == Service.id)
                 .where(*conditions)
@@ -322,6 +343,7 @@ async def task_stats(
             p95_duration_seconds=row.p95,
             max_duration_seconds=row.longest,
             last_used_at=row.last_used,
+            emissions=emissions_stats(row),
         )
         for row in (
             await db.execute(
@@ -336,6 +358,7 @@ async def task_stats(
                     p95_sql.label("p95"),
                     func.max(duration).filter(finished_ok).label("longest"),
                     func.max(Task.created_at).label("last_used"),
+                    *emission_aggregates(),
                 )
                 .join(Task, Task.service_id == Service.id)
                 .where(*conditions)
@@ -362,6 +385,7 @@ async def task_stats(
         success_rate=by_status.succeeded / done if done else None,
         average_duration_seconds=average,
         p95_duration_seconds=p95,
+        emissions=emissions_stats(overall_emissions),
         timeline=timeline,
         services=services,
         tasks=kinds,
@@ -373,7 +397,12 @@ async def task_stats(
 async def get_task(task_id: UUID, user: CurrentUser, db: DbSession) -> TaskRead:
     task, name = await _visible_task(task_id, user, db)
     return TaskRead(
-        **to_summary(task, name), input=task.input, params=task.params, output=task.output
+        **to_summary(task, name),
+        input=task.input,
+        params=task.params,
+        output=task.output,
+        emissions=read_emissions(task),
+        worker_instance=task.worker_instance,
     )
 
 

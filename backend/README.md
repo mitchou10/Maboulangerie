@@ -178,16 +178,48 @@ de groupe) ; chacun ne voit que ses tâches, un admin plateforme peut ouvrir n'i
 | --- | --- | --- |
 | POST | `/api/services/{id}/tasks/{nom}` | `{input, params}`, validés contre `input_schema` / `params_schema` de cette tâche (422 sinon) ; 404 si le service n'a pas de tâche de ce nom |
 | GET | `/api/tasks` | Mes tâches, récentes d'abord (filtres `service_id`, `task_name`, `status`; `scope=all` réservé à l'admin : les tâches de tous), sans les données |
-| GET | `/api/tasks/stats` | Tableau de bord (`days` 1-90, `scope=mine\|all`, `all` réservé à l'admin) : tâches par état, taux de réussite, durées moyenne / p95, activité par jour, usage par service **et par tâche** (utilisations, erreurs, taux d'erreur, durée moyenne / p95 / max) et derniers échecs |
-| GET | `/api/tasks/{id}` | État, progression (0-100), `created_at` / `started_at` / `finished_at`, entrée, paramètres, sortie, erreur |
+| GET | `/api/tasks/stats` | Tableau de bord (`days` 1-90, `scope=mine\|all`, `all` réservé à l'admin) : tâches par état, taux de réussite, durées moyenne / p95, activité par jour, usage par service **et par tâche** (utilisations, erreurs, taux d'erreur, durée moyenne / p95 / max), **consommation** (voir plus bas) et derniers échecs |
+| GET | `/api/tasks/{id}` | État, progression (0-100), `created_at` / `started_at` / `finished_at`, entrée, paramètres, sortie, erreur, mesure de consommation (`emissions`) et worker qui l'a exécutée (`worker_instance`) |
 | GET | `/api/tasks/{id}/logs` | Les logs du worker, dans l'ordre, paginés |
 
 États : `pending` (créée) → `running` (un worker l'a prise) → `succeeded` ou `failed`.
 
 Côté worker (clé de worker, limitée au service de la tâche) : `POST /api/registry/tasks/{id}/` +
-`start` (donne le nom de la tâche, l'entrée et les paramètres), `progress`, `logs`, `complete` (la sortie est validée contre
-`output_schema` de la tâche : sinon la tâche échoue, 422) et `fail`. Une tâche terminée est fermée (409), sauf
-pour d'ultimes logs.
+`start` (donne le nom de la tâche, l'entrée et les paramètres ; corps facultatif `{"instance_id": "..."}`, gardé sur la
+tâche dans `worker_instance` si c'est une instance enregistrée du service), `progress`, `logs`, `complete` (la sortie est
+validée contre `output_schema` de la tâche : sinon la tâche échoue, 422) et `fail`. Une tâche terminée est fermée (409),
+sauf pour d'ultimes logs.
+
+**Consommation d'une tâche.** `complete` et `fail` acceptent un champ `emissions` **facultatif** : ce que le worker a mesuré
+(avec CodeCarbon, voir le SDK). Un worker qui ne l'envoie pas fonctionne comme avant. Une tâche qui échoue a consommé de
+l'énergie : `fail` l'accepte aussi, et une sortie hors contrat (422) garde sa mesure.
+
+```json
+{"output": {...}, "emissions": {
+  "energy_kwh": 0.0004, "emissions_kg": 0.00002, "duration_seconds": 3.5,
+  "cpu_energy_kwh": 0.0003, "ram_energy_kwh": 0.00005, "gpu_energy_kwh": 0.00005,
+  "cpu_power_watts": 28.5, "ram_power_watts": 4.0, "gpu_power_watts": 12.0,
+  "cpu_utilisation_percent": 85.5, "ram_peak_bytes": 512000000,
+  "estimated": true, "country_iso_code": "FRA", "codecarbon_version": "3.0.0"}}
+```
+
+- Seuls `energy_kwh` et `emissions_kg` (kg de CO₂ équivalent) sont obligatoires ; les nombres sont finis et positifs ; les
+  champs inconnus sont ignorés.
+- `estimated: true` : l'énergie est **estimée** (TDP du processeur × charge), pas lue sur un compteur matériel. C'est le cas
+  courant en conteneur.
+- **Une mesure invalide ne fait jamais échouer la tâche** : elle est ignorée (un avertissement dans les logs du backend, avec
+  les champs en cause) et la sortie ou l'erreur passe quand même. C'est pour ça que le champ n'est pas typé dans le corps de
+  la requête.
+- C'est l'énergie **de la tâche seule** : pas celle du worker au repos, ni de Redis, de S3 ou du réseau.
+- Stockage : colonnes **lisibles** de `tasks` (pas chiffrées, comme les dates : elles ne disent rien du contenu et le tableau de
+  bord les additionne en SQL) ; le reste (puissances, durée, pays, version) dans `emissions_details`. Une tâche sans mesure
+  garde `NULL` partout : elle n'est **pas comptée comme zéro** dans les moyennes.
+- `GET /api/tasks` et `/api/tasks/{id}` donnent `energy_kwh`, `emissions_kg` et `emissions_estimated` (`null` sans mesure) ;
+  le détail d'une tâche ajoute l'objet `emissions` complet.
+- `GET /api/tasks/stats` ajoute un objet `emissions` au total, à chaque service et à chaque tâche : `measured` (combien de
+  tâches ont une mesure, pour dire « 80 % mesurées »), `estimated`, les totaux d'énergie et de CO₂ (et par CPU / RAM / GPU), les
+  **moyennes par tâche mesurée**, la charge CPU moyenne et le pic de mémoire (p95 et max). La `timeline` donne l'énergie et le
+  CO₂ de chaque jour. Mêmes règles d'accès que le reste des stats.
 
 Le backend ne met que **l'id de la tâche** dans la queue du service : les données ne transitent
 jamais par le broker, le worker les demande au backend. Si le broker est injoignable, la tâche est

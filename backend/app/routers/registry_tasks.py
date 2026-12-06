@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.registry import now
 from app.core.service_auth import CallingKey, key_allows
 from app.core.service_tasks import find_definition
+from app.core.task_emissions import apply_emissions
 from app.db import get_db
-from app.models.service import Service
+from app.models.service import Service, ServiceInstance
 from app.models.task import FINISHED, Task, TaskLog, TaskStatus
 from app.routers.tasks import validate_against
 from app.schemas.tasks import (
@@ -24,6 +25,7 @@ from app.schemas.tasks import (
     TaskLogBatch,
     TaskProgress,
     TaskStart,
+    TaskTake,
 )
 
 router = APIRouter(prefix="/registry/tasks", tags=["Registry (workers)"])
@@ -51,14 +53,26 @@ def _require_open(task: Task) -> None:
 
 
 @router.post("/{task_id}/start", response_model=TaskStart)
-async def start(task_id: UUID, key: CallingKey, db: DbSession) -> TaskStart:
+async def start(
+    task_id: UUID, key: CallingKey, db: DbSession, payload: TaskTake | None = None
+) -> TaskStart:
     """The worker takes the task: it becomes `running` and the worker gets its data. Asking again
-    while it runs (a retry of the same message) gives the data again."""
+    while it runs (a retry of the same message) gives the data again. The body is optional: the
+    worker may tell its instance id, kept on the task (only if it is an instance of the service)."""
     task, _ = await _own_task(task_id, key, db)
     _require_open(task)
     if task.status == TaskStatus.PENDING:
         task.status = TaskStatus.RUNNING.value
         task.started_at = now()
+        if payload and payload.instance_id:
+            known = await db.scalar(
+                select(ServiceInstance.id).where(
+                    ServiceInstance.instance_id == payload.instance_id,
+                    ServiceInstance.service_id == task.service_id,
+                )
+            )
+            if known is not None:
+                task.worker_instance = payload.instance_id
         await db.commit()
     return TaskStart(
         id=task.id, name=task.task_name, input=task.input or {}, params=task.params or {}
@@ -99,6 +113,8 @@ async def complete(
     (and the worker is told, 422) rather than hand its caller something off-contract."""
     task, service = await _own_task(task_id, key, db)
     _require_open(task)
+    # Before anything can fail the task: it consumed what it did, whatever its output is worth.
+    apply_emissions(task, payload.emissions)
     definition = await find_definition(db, service.id, task.task_name)
     try:
         validate_against(definition.output_schema if definition else None, payload.output, "output")
@@ -120,6 +136,7 @@ async def complete(
 async def fail(task_id: UUID, payload: TaskFail, key: CallingKey, db: DbSession) -> Response:
     task, _ = await _own_task(task_id, key, db)
     _require_open(task)
+    apply_emissions(task, payload.emissions)
     task.status = TaskStatus.FAILED.value
     task.error = payload.error
     task.finished_at = now()

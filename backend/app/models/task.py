@@ -10,7 +10,18 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -67,6 +78,23 @@ class Task(UUIDMixin, TimestampMixin, Base):
     error: Mapped[str | None] = mapped_column(EncryptedString, nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The worker that ran it (its instance id, as registered). A plain string, not a foreign key:
+    # instances are forgotten once they stop, and the task keeps where it ran.
+    worker_instance: Mapped[str | None] = mapped_column(String, nullable=True)
+    # What the worker measured of the task (CodeCarbon), null while there is no measure: a task
+    # without one is not a task that consumed nothing. Readable, not encrypted, like the dates: it
+    # says nothing of what the task carries, and the dashboard adds it up in SQL.
+    energy_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    emissions_kg: Mapped[float | None] = mapped_column(Float, nullable=True)  # kg of CO2 equivalent
+    cpu_energy_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ram_energy_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    gpu_energy_kwh: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cpu_utilisation_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ram_peak_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # True when the energy was estimated (the TDP of the processor), not read from a counter.
+    emissions_estimated: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # The rest of the measure (powers, duration, country, version of the tracker).
+    emissions_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
 
 class TaskLog(Base):

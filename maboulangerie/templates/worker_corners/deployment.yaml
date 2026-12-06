@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_corners.enabled }}
+{{- if eq .Values.worker_corners.deploymentType "Deployment" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_corners") }}
+  labels: {{- (include "helper.labels" (dict "root" . "componentName" "worker_corners")) | nindent 4 }}
+spec:
+  {{- if not .Values.worker_corners.autoscaling.enabled }}
+  replicas: {{ .Values.worker_corners.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_corners.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_corners") | nindent 6 }}
+  strategy:
+    type: {{ .Values.worker_corners.strategy.type }}
+    {{- if eq .Values.worker_corners.strategy.type "RollingUpdate" }}
+    rollingUpdate:
+      maxUnavailable: {{ .Values.worker_corners.strategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.worker_corners.strategy.rollingUpdate.maxSurge }}
+    {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_corners" "component" .Values.worker_corners) | nindent 4 }}
+{{- end }}
+{{- end }}

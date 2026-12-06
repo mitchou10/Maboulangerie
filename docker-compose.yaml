@@ -61,7 +61,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      # The tts worker (Celery, on Redis): turns a French text into speech with Kitten TTS, a 17 MB model that
+      keycloak:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # The tts worker (Celery, on Redis): turns a French text into speech with Kitten TTS, a 17 MB model that
   # runs in the worker, on the CPU: nothing leaves the platform. The model is in the image. The audio is
   # written to the S3 bucket, in the folder the task asks for (<folder>/<task id>.<format>). Not
   # started by default: it needs a worker key (see worker-ocr), put in .env as MABOULANGERIE_API_KEY. It uses
@@ -91,10 +97,34 @@ services:
         condition: service_started
     restart: unless-stopped
 
-  keycloak:
+  # The corners worker (Celery, on Redis): finds the four corners of a document in a photo or a scan, with a
+  # confidence (to straighten it), with a 14 MB model that runs in the worker, on the CPU: nothing leaves the
+  # platform. The model is in the image. Not started by default: it needs a worker key (see worker-ocr), put
+  # in .env as MABOULANGERIE_API_KEY. It uses the RustFS above; to use another S3, set S3_ENDPOINT_URL,
+  # S3_BUCKET and the AWS_ variables in .env. Then:
+  #   docker compose --profile corners up -d --build
+  worker-corners:
+    profiles: ["corners"]
+    build:
+      context: .
+      dockerfile: worker/corners/Dockerfile
+    environment:
+      MABOULANGERIE_URL: http://backend:8000
+      MABOULANGERIE_API_KEY: ${MABOULANGERIE_API_KEY:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      S3_BUCKET: ${S3_BUCKET:-maboulangerie}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://rustfs:9000}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-rustfsadmin}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+    depends_on:
+      redis:
         condition: service_healthy
-      migrate:
+      rustfs-init:
         condition: service_completed_successfully
+      backend:
+        condition: service_started
     restart: unless-stopped
 
   postgres:
@@ -169,7 +199,7 @@ services:
   # http://localhost:9001). Its credentials are the usual AWS_ variables, the same ones the workers
   # use to reach it. The defaults are for development only: change them anywhere else.
   rustfs:
-    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm", "stt", "tts"]
+    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm", "stt", "tts", "corners"]
     image: rustfs/rustfs:latest
     environment:
       RUSTFS_ACCESS_KEY: ${AWS_ACCESS_KEY_ID:-rustfsadmin}
@@ -187,7 +217,7 @@ services:
 
   # Creates the bucket in RustFS once it answers, then exits.
   rustfs-init:
-    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm", "stt", "tts"]
+    profiles: ["pages", "layout", "anonymiser", "spreadsheet", "tables", "vlm", "stt", "tts", "corners"]
     image: amazon/aws-cli:latest
     entrypoint: ["/bin/sh", "-c"]
     command:

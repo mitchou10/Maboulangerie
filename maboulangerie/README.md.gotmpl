@@ -5,9 +5,9 @@
 {{ template "chart.description" . }}
 
 {{ template "chart.requirementsSection" . }}
-Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt** et le **worker tts** (désactivés par défaut), avec Redis (broker des
+Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt**, le **worker tts** et le **worker corners** (désactivés par défaut), avec Redis (broker des
 workers) en dépendance. Même structure que le chart `millefeuille` de dig-dig-doc : un bloc de values par composant
-(`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
+(`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`, `worker_corners`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui
 est commun.
 
 ```bash
@@ -32,6 +32,7 @@ helm template maboulangerie ./maboulangerie -f <values de l'environnement>.yaml
 | Worker vlm : `MABOULANGERIE_API_KEY`, `OPENAI_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_vlm.envSecret` ; `VLM_MODEL`, `OPENAI_BASE_URL`, `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_vlm.envCm`, puis `worker_vlm.enabled: true` |
 | Worker stt : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_stt.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_stt.envCm`, puis `worker_stt.enabled: true` |
 | Worker tts : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_tts.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_tts.envCm` (le bucket où le worker écrit l'audio), puis `worker_tts.enabled: true` |
+| Worker corners : `MABOULANGERIE_API_KEY`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | `worker_corners.envSecret` ; `S3_BUCKET` et `S3_ENDPOINT_URL` dans `worker_corners.envCm`, puis `worker_corners.enabled: true` |
 | Worker OCR : `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` ; `S3_BUCKET` et `S3_ENDPOINT_URL` (le S3 qui contient les images à lire) | `worker_ocr.envSecret` / `worker_ocr.envCm` |
 
 Postgres n'est pas fourni par défaut : pointer `DATABASE_URL` vers une base existante, ou activer `cnpg` (CloudNativePG).

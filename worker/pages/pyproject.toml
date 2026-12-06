@@ -8,7 +8,7 @@ dependencies = [
     "boto3>=1.35",
     "celery[redis]>=5.4",
     "liteparse>=2.21",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
     "pillow>=11",
 ]
 

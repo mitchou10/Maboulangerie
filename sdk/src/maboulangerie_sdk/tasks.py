@@ -80,19 +80,30 @@ class TaskClient:
             transport=transport,
         )
 
-    def start(self, task_id: str) -> TaskContext:
-        """Takes the task (it becomes `running`) and gets its data."""
-        response = self._http.post(f"{task_id}/start")
+    def start(self, task_id: str, instance_id: str | None = None) -> TaskContext:
+        """Takes the task (it becomes `running`) and gets its data. `instance_id` is the id of this
+        worker's instance, which the backend keeps on the task to know where it ran."""
+        response = self._http.post(
+            f"{task_id}/start", json={"instance_id": instance_id} if instance_id else None
+        )
         self._raise_for(response, "take the task")
         body = response.json()
         return TaskContext(self, task_id, body["name"], body["input"], body["params"])
 
-    def complete(self, task_id: str, output: object) -> None:
-        response = self._http.post(f"{task_id}/complete", json={"output": output})
+    def complete(self, task_id: str, output: object, emissions: dict | None = None) -> None:
+        """Finishes the task with its output, and what it consumed if it was measured."""
+        body: dict = {"output": output}
+        if emissions:
+            body["emissions"] = emissions
+        response = self._http.post(f"{task_id}/complete", json=body)
         self._raise_for(response, "complete the task")
 
-    def fail(self, task_id: str, error: str) -> None:
-        response = self._http.post(f"{task_id}/fail", json={"error": error[:10_000] or "failed"})
+    def fail(self, task_id: str, error: str, emissions: dict | None = None) -> None:
+        """Fails the task: it consumed energy too, so what it consumed goes with it."""
+        body: dict = {"error": error[:10_000] or "failed"}
+        if emissions:
+            body["emissions"] = emissions
+        response = self._http.post(f"{task_id}/fail", json=body)
         self._raise_for(response, "fail the task")
 
     def send_log(self, task_id: str, level: str, message: str) -> None:

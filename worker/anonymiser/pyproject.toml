@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "boto3>=1.35",
     "celery[redis]>=5.4",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
     "pillow>=11",
 ]
 

@@ -9,7 +9,7 @@ dependencies = [
     "celery[redis]>=5.4",
     "duckdb>=1.5",
     "matplotlib>=3.10",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
     "openpyxl>=3.1.5",
     "pyarrow>=22",
     "xlrd>=2.0.2",

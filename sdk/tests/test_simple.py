@@ -227,3 +227,21 @@ def test_two_handlers_cannot_share_a_name(backend: FakeBackend) -> None:
 
     with pytest.raises(ValueError, match="already registered"):
         worker.task("SEND")(lambda task: None)
+
+
+def test_the_instance_is_told_at_the_start_of_the_task_and_the_concurrency_at_registration(
+    backend: FakeBackend,
+) -> None:
+    worker = make_worker(backend)
+
+    @worker.task("send")
+    def send(task):
+        return {"sent": True}
+
+    worker.agent._register()
+    worker.on_message({"task_id": "t1"}, FakeMessage())
+
+    register = next(body for path, body in backend.calls if path == "/api/registry/register")
+    assert register["info"]["concurrency"] == 1
+    start = next(body for path, body in backend.calls if path.endswith("/start"))
+    assert start == {"instance_id": worker.agent.instance_id}

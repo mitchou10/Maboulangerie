@@ -10,11 +10,13 @@ Needs the ``celery`` extra (``pip install maboulangerie-sdk[celery]``).
 
 import logging
 import os
+import threading
 from collections.abc import Callable
 
 from celery import Celery
-from celery.signals import worker_ready, worker_shutdown
+from celery.signals import worker_process_init, worker_ready, worker_shutdown
 
+from maboulangerie_sdk import carbon
 from maboulangerie_sdk.agent import API_KEY_ENV, QUEUE_ENV, URL_ENV, ServiceAgent
 from maboulangerie_sdk.handlers import definition, run_task
 from maboulangerie_sdk.tasks import TASK_NAME, TaskClient, TaskContext
@@ -27,13 +29,34 @@ def attach(app: Celery, agent: ServiceAgent) -> ServiceAgent:
 
     def on_ready(sender=None, **_):
         if sender is None or getattr(sender, "app", app) is app:
+            # How many tasks this worker runs at the same time (`-c`, else the app's setting, else
+            # one per core, which is Celery's own default).
+            controller = getattr(sender, "controller", None)
+            concurrency = (
+                getattr(controller, "concurrency", None)
+                or app.conf.worker_concurrency
+                or os.cpu_count()
+            )
+            agent.info.setdefault("concurrency", concurrency)
             agent.start()
+            # For the pools that run tasks in this very process (solo, threads). Not waited for.
+            threading.Thread(
+                target=carbon.warm_up, name="maboulangerie-carbon", daemon=True
+            ).start()
+
+    def on_process_init(**_):
+        # A process of the pool, forked: it finds its hardware now rather than at its first task,
+        # which would wait about 3 seconds for it.
+        carbon.warm_up()
 
     def on_shutdown(sender=None, **_):
         agent.stop()
 
+    # The processes that run the tasks tell the backend which instance they are (see `run` below).
+    app._maboulangerie_agent = agent  # type: ignore[attr-defined]
     # weak=False: these are closures nobody else references.
     worker_ready.connect(on_ready, weak=False)
+    worker_process_init.connect(on_process_init, weak=False)
     worker_shutdown.connect(on_shutdown, weak=False)
     return agent
 
@@ -77,7 +100,8 @@ def _register_runner(app: Celery) -> None:
     def run(task_id: str) -> None:
         # The client is made when a task runs, from the environment (tests give their own).
         tasks = getattr(app, "_maboulangerie_client", None) or TaskClient()
-        run_task(task_id, tasks, _handlers(app))
+        agent = getattr(app, "_maboulangerie_agent", None)
+        run_task(task_id, tasks, _handlers(app), instance_id=agent.instance_id if agent else None)
 
 
 def task_handler(

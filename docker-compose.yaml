@@ -61,7 +61,13 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      # The tts worker (Celery, on Redis): turns a French text into speech with Kitten TTS, a 17 MB model that
+      keycloak:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # The tts worker (Celery, on Redis): turns a French text into speech with Kitten TTS, a 17 MB model that
   # runs in the worker, on the CPU: nothing leaves the platform. The model is in the image. The audio is
   # written to the S3 bucket, in the folder the task asks for (<folder>/<task id>.<format>). Not
   # started by default: it needs a worker key (see worker-ocr), put in .env as MABOULANGERIE_API_KEY. It uses
@@ -89,12 +95,6 @@ services:
         condition: service_completed_successfully
       backend:
         condition: service_started
-    restart: unless-stopped
-
-  keycloak:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
     restart: unless-stopped
 
   postgres:

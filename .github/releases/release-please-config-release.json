@@ -182,6 +182,20 @@
         }
       ]
     },
+    "worker/corners": {
+      "release-type": "python",
+      "package-name": "worker-corners",
+      "component": "worker-corners",
+      "include-component-in-tag": true,
+      "initial-version": "0.1.0",
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name.value=='worker-corners')].version"
+        }
+      ]
+    },
     "sdk": {
       "release-type": "python",
       "package-name": "maboulangerie-sdk",

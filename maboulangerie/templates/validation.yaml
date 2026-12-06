@@ -18,4 +18,5 @@ Add one `include` line per component when you add components to this chart.
 {{- include "helper.component.validate" (dict "root" . "name" "worker_vlm" "component" .Values.worker_vlm) }}
 {{- include "helper.component.validate" (dict "root" . "name" "worker_stt" "component" .Values.worker_stt) }}
 {{- include "helper.component.validate" (dict "root" . "name" "worker_tts" "component" .Values.worker_tts) }}
+{{- include "helper.component.validate" (dict "root" . "name" "worker_corners" "component" .Values.worker_corners) }}
 {{- end }}

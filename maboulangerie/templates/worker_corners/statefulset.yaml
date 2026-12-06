@@ -1,0 +1,25 @@
+{{- if and .Values.enabled .Values.worker_corners.enabled }}
+{{- if eq .Values.worker_corners.deploymentType "StatefulSet" }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_corners") }}
+  labels: {{- include "helper.labels" (dict "root" . "componentName" "worker_corners") | nindent 4 }}
+spec:
+  {{- if not .Values.worker_corners.autoscaling.enabled }}
+  replicas: {{ .Values.worker_corners.replicaCount }}
+  {{- end }}
+  revisionHistoryLimit: {{ .Values.worker_corners.revisionHistoryLimit | default 10 }}
+  selector:
+    matchLabels: {{- include "helper.selectorLabels" (dict "root" . "componentName" "worker_corners") | nindent 6 }}
+  serviceName: {{ include "helper.componentFullname" (dict "root" . "componentName" "worker_corners") }}
+  {{- with .Values.worker_corners.updateStrategy }}
+  updateStrategy: {{- toYaml . | nindent 4 }}
+  {{- end }}
+  template:
+    {{- include "helper.component.podTemplate" (dict "root" . "name" "worker_corners" "component" .Values.worker_corners) | nindent 4 }}
+  {{- if or .Values.worker_corners.volumeClaims .Values.worker_corners.extraVolumeClaims }}
+  volumeClaimTemplates: {{- toYaml (concat (default (list) .Values.worker_corners.volumeClaims) (default (list) .Values.worker_corners.extraVolumeClaims)) | nindent 2 }}
+  {{- end }}
+{{- end }}
+{{- end }}

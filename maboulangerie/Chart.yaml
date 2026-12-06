@@ -1,8 +1,8 @@
 apiVersion: v2
 name: maboulangerie
 type: application
-version: 0.19.0
-appVersion: "0.21.0"
+version: 0.20.0
+appVersion: "0.23.0"
 description: A Helm chart to deploy maboulangerie (frontend, backend and the OCR, pages, layout, entities, anonymiser, spreadsheet, tables, vlm, stt, tts and corners workers).
 # Floor set by the core APIs the chart renders (autoscaling/v2, policy/v1). The Gateway API
 # resources additionally need the gateway.networking.k8s.io CRDs installed in the cluster.

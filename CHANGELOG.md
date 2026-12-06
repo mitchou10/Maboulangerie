@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/mitchou10/Maboulangerie/compare/v0.19.0...v0.20.0) (2026-12-06)
+
+
+### Features
+
+* **backend:** store and expose the energy and the CO2 of each task ([ad6b675](https://github.com/mitchou10/Maboulangerie/commit/ad6b6759f98f8e8d9e2a3baf43743484865ed03c)), closes [#61](https://github.com/mitchou10/Maboulangerie/issues/61)
+
 ## [0.19.0](https://github.com/mitchou10/Maboulangerie/compare/v0.18.0...v0.19.0) (2026-12-06)
 
 

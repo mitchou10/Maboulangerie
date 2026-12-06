@@ -30,6 +30,7 @@ import httpx
 from kombu import Connection, Queue
 from kombu.mixins import ConsumerMixin
 
+from maboulangerie_sdk import carbon
 from maboulangerie_sdk.agent import ServiceAgent
 from maboulangerie_sdk.handlers import Handler, definition, run_task
 from maboulangerie_sdk.tasks import TaskClient, TaskError
@@ -57,6 +58,8 @@ class SimpleWorker(ConsumerMixin):
             raise ValueError(f"{BROKER_URL_ENV} is required")
         self._handlers: dict[str, Handler] = {}
         self._definitions: list[dict] = []
+        # One task at a time per consumer (see `get_consumers`).
+        agent_options["info"] = {"concurrency": 1, **(agent_options.get("info") or {})}
         self.agent = ServiceAgent(
             type="simple", tasks=lambda: list(self._definitions), **agent_options
         )
@@ -115,6 +118,8 @@ class SimpleWorker(ConsumerMixin):
             for sig in (signal.SIGINT, signal.SIGTERM):
                 signal.signal(sig, lambda *_: self.stop())
         self.agent.start()
+        # Finds the hardware now, so that the first task does not wait for it (a few seconds).
+        carbon.warm_up()
         try:
             super().run(*args, **kwargs)
         finally:
@@ -146,7 +151,7 @@ class SimpleWorker(ConsumerMixin):
             message.reject()
             return
         try:
-            run_task(task_id, self.tasks, self._handlers)
+            run_task(task_id, self.tasks, self._handlers, instance_id=self.agent.instance_id)
         except TaskError as error:
             if error.status_code is not None and error.status_code < 500:
                 # Unknown, already taken, already finished...: trying again will not change that.

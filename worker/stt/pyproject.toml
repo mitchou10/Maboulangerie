@@ -12,7 +12,7 @@ dependencies = [
     # Decodes mp3, m4a, ogg, flac... and resamples to 16 kHz mono (it bundles ffmpeg).
     "av>=14",
     "numpy>=2",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
 ]
 
 [tool.uv.sources]

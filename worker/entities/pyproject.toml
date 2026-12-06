@@ -12,7 +12,7 @@ dependencies = [
     # Listed here, although `gliner2` brings it: `tool.uv.sources` only applies to the direct
     # dependencies, and this is what makes the whole resolution take the CPU build below.
     "torch>=2.1",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
 ]
 
 [tool.uv.sources]

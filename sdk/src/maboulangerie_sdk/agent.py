@@ -7,9 +7,12 @@ retried at the next beat. A worker keeps doing its job whether or not the regist
 import logging
 import os
 import threading
+import uuid
 from collections.abc import Callable
 
 import httpx
+
+from maboulangerie_sdk import hardware
 
 logger = logging.getLogger("maboulangerie_sdk")
 
@@ -45,6 +48,7 @@ class ServiceAgent:
         api_key: str | None = None,
         version: str = "",
         info: dict | None = None,
+        instance_id: str | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         service = service or os.environ.get(SERVICE_ENV)
@@ -66,11 +70,16 @@ class ServiceAgent:
         # the agent was made (decorators) are included.
         self.tasks = tasks
         self.version = version
+        # Free-form facts about this worker (concurrency...), sent when it registers with its
+        # `hardware` (see `maboulangerie_sdk.hardware`), which an entry of the same name replaces.
         self.info = info or {}
-        # Given by the backend when this instance registers; None until then.
-        self.instance_id: str | None = None
+        # Made here, not by the backend, which accepts the one it is given: Celery's processes
+        # run the tasks and are forked before the worker registers, so they could never learn an
+        # id the backend gave later, and a task could not say which worker ran it.
+        self.instance_id: str = instance_id or str(uuid.uuid4())
         self.interval = DEFAULT_INTERVAL_SECONDS
         self._registered = False
+        self._hardware: dict | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._http = httpx.Client(
@@ -126,6 +135,13 @@ class ServiceAgent:
         while not self._stop.wait(self.interval):
             self.tick()
 
+    def _info(self) -> dict:
+        """What the instance tells about itself: its hardware (read once, never raising), then its
+        own `info`."""
+        if self._hardware is None:
+            self._hardware = hardware.safe_detect()
+        return {"hardware": self._hardware, **self.info} if self._hardware else dict(self.info)
+
     def _declared_tasks(self) -> list[dict]:
         tasks = self.tasks() if callable(self.tasks) else self.tasks
         return list(tasks or [])
@@ -142,10 +158,10 @@ class ServiceAgent:
                 # The tasks of the service, each with its JSON Schema contract; the backend
                 # validates them and refuses a worker whose contract differs from the declared one.
                 "tasks": self._declared_tasks(),
-                # Only set once the backend gave one: lets it take the same instance back.
+                # The same one at every registration: lets the backend take the instance back.
                 "instance_id": self.instance_id,
                 "version": self.version,
-                "info": self.info,
+                "info": self._info(),
             },
         )
         if response is None:

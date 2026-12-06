@@ -12,6 +12,8 @@ dependencies = [
 celery = ["celery>=5.4"]
 # Services of type "simple": a plain consumer of a broker queue (RabbitMQ).
 simple = ["kombu>=5.4"]
+# Measures the energy and the CO2 of each task (CodeCarbon, offline) and reads the hardware.
+carbon = ["codecarbon>=3.3.3", "psutil>=7.2.2"]
 
 [dependency-groups]
 dev = [
@@ -19,6 +21,8 @@ dev = [
     "pytest>=8.3",
     "celery>=5.4",
     "kombu>=5.4",
+    "codecarbon>=3.3.3",
+    "psutil>=7.2.2",
 ]
 
 [tool.ruff]

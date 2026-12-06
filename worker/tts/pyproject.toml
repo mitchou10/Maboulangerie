@@ -18,7 +18,7 @@ dependencies = [
     "numpy>=2",
     # Writes the audio (wav, flac, ogg, mp3).
     "soundfile>=0.13",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
 ]
 
 [tool.uv]

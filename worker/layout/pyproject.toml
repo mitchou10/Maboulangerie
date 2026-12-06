@@ -8,7 +8,7 @@ requires-python = ">=3.12,<3.15"
 dependencies = [
     "boto3>=1.35",
     "celery[redis]>=5.4",
-    "maboulangerie-sdk",
+    "maboulangerie-sdk[carbon]",
     # The headless build: rapid-layout asks for opencv-python (with its GUI), which needs libGL and
     # more system libraries than the slim image has.
     "opencv-python-headless>=4.5.1.48",

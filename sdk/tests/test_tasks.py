@@ -243,3 +243,135 @@ def test_the_declared_tasks_carry_their_contract() -> None:
             "output_schema": schema,
         }
     ]
+
+
+# --- the instance and the measure the worker sends ----------------------------------------------
+
+
+class FakeMeasure:
+    def __init__(self, payload: dict | None) -> None:
+        self.payload = payload
+        self.stops = 0
+
+    def stop(self) -> dict | None:
+        self.stops += 1
+        return self.payload
+
+
+class FakeMeter:
+    def __init__(self, payload: dict | None = None) -> None:
+        self.measure = FakeMeasure(payload)
+        self.starts = 0
+
+    def start(self) -> FakeMeasure:
+        self.starts += 1
+        return self.measure
+
+
+EMISSIONS = {"energy_kwh": 0.002, "emissions_kg": 0.0001, "estimated": True}
+
+
+def test_start_tells_which_instance_takes_the_task(
+    client: TaskClient, backend: FakeBackend
+) -> None:
+    client.start("t1", "inst-1")
+
+    assert backend.calls == [("start", {"instance_id": "inst-1"})]
+
+
+def test_the_measure_goes_with_complete_and_fail_only_when_there_is_one(
+    client: TaskClient, backend: FakeBackend
+) -> None:
+    client.complete("t1", {"a": 1}, EMISSIONS)
+    client.complete("t1", {"a": 1}, None)
+    client.fail("t1", "boom", EMISSIONS)
+    client.fail("t1", "boom")
+
+    assert backend.calls == [
+        ("complete", {"output": {"a": 1}, "emissions": EMISSIONS}),
+        ("complete", {"output": {"a": 1}}),
+        ("fail", {"error": "boom", "emissions": EMISSIONS}),
+        ("fail", {"error": "boom"}),
+    ]
+
+
+def test_run_task_sends_the_instance_and_the_measure_of_a_task_that_succeeds(
+    client: TaskClient, backend: FakeBackend
+) -> None:
+    from maboulangerie_sdk.handlers import run_task
+
+    meter = FakeMeter(EMISSIONS)
+    run_task("t1", client, {"ocr": lambda task: "ok"}, instance_id="inst-1", meter=meter)
+
+    assert backend.calls == [
+        ("start", {"instance_id": "inst-1"}),
+        ("complete", {"output": "ok", "emissions": EMISSIONS}),
+    ]
+    assert (meter.starts, meter.measure.stops) == (1, 1)
+
+
+def test_a_task_that_fails_is_measured_too(client: TaskClient, backend: FakeBackend) -> None:
+    from maboulangerie_sdk.handlers import run_task
+
+    def boom(task):
+        raise RuntimeError("boom")
+
+    meter = FakeMeter(EMISSIONS)
+    run_task("t1", client, {"ocr": boom}, meter=meter)
+
+    assert backend.calls[-1] == ("fail", {"error": "RuntimeError: boom", "emissions": EMISSIONS})
+    assert meter.measure.stops == 1
+
+
+def test_nothing_measured_sends_nothing(client: TaskClient, backend: FakeBackend) -> None:
+    from maboulangerie_sdk.handlers import run_task
+
+    run_task("t1", client, {"ocr": lambda task: "ok"}, meter=FakeMeter(None))
+
+    assert backend.calls == [("start", {}), ("complete", {"output": "ok"})]
+
+
+def test_a_task_that_is_interrupted_does_not_leave_the_measure_running(
+    client: TaskClient, backend: FakeBackend
+) -> None:
+    from maboulangerie_sdk.handlers import run_task
+
+    def stop(task):
+        raise KeyboardInterrupt
+
+    meter = FakeMeter(EMISSIONS)
+    with pytest.raises(KeyboardInterrupt):
+        run_task("t1", client, {"ocr": stop}, meter=meter)
+
+    assert meter.measure.stops == 1
+    assert backend.actions() == ["start"]  # not reported as failed
+
+
+def test_a_task_without_a_handler_is_not_measured(client: TaskClient, backend: FakeBackend) -> None:
+    from maboulangerie_sdk.handlers import run_task
+
+    meter = FakeMeter(EMISSIONS)
+    backend.task_name = "unknown"
+    run_task("t1", client, {"ocr": lambda task: 1}, meter=meter)
+
+    assert meter.starts == 0
+    assert backend.calls[-1][0] == "fail" and "emissions" not in backend.calls[-1][1]
+
+
+def test_the_celery_runner_tells_the_instance_of_its_agent(
+    client: TaskClient, backend: FakeBackend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from maboulangerie_sdk.celery import attach_from_env
+
+    monkeypatch.setenv("MABOULANGERIE_URL", "http://backend")
+    monkeypatch.setenv("MABOULANGERIE_API_KEY", "mbk_test")
+    app = Celery("t", set_as_current=False)
+    agent = attach_from_env(app, service="OCR")
+
+    @task_handler(app, "ocr", client=client)
+    def handler(task: TaskContext):
+        return 1
+
+    _run(app)
+
+    assert backend.calls[0] == ("start", {"instance_id": agent.instance_id})

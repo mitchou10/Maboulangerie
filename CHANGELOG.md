@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/mitchou10/Maboulangerie/compare/v0.23.0...v0.24.0) (2026-12-06)
+
+
+### Features
+
+* **frontend:** show the queue, the wait and the run of the tasks, with live updates ([5c55803](https://github.com/mitchou10/Maboulangerie/commit/5c558031b84ec47d09cd7973800bb2514be420fb)), closes [#65](https://github.com/mitchou10/Maboulangerie/issues/65)
+
 ## [0.23.0](https://github.com/mitchou10/Maboulangerie/compare/v0.22.0...v0.23.0) (2026-12-06)
 
 

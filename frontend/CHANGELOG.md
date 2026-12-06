@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.5.0...frontend-v0.6.0) (2026-12-06)
+
+
+### Features
+
+* **frontend:** show the queue, the wait and the run of the tasks, with live updates ([5c55803](https://github.com/mitchou10/Maboulangerie/commit/5c558031b84ec47d09cd7973800bb2514be420fb)), closes [#65](https://github.com/mitchou10/Maboulangerie/issues/65)
+
 ## [0.5.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.4.0...frontend-v0.5.0) (2026-12-06)
 
 

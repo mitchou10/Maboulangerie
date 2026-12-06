@@ -17,6 +17,9 @@ const summary: Task = {
   createdAt: "2026-12-04T10:00:00Z",
   startedAt: "2026-12-04T10:00:01Z",
   finishedAt: null,
+  energyKwh: null,
+  emissionsKg: null,
+  emissionsEstimated: null,
 };
 
 const detail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
@@ -24,6 +27,8 @@ const detail = (overrides: Partial<TaskDetail> = {}): TaskDetail => ({
   input: { s3_key: "a.pdf" },
   params: { threshold: 0.5 },
   output: null,
+  emissions: null,
+  workerInstance: null,
   ...overrides,
 });
 

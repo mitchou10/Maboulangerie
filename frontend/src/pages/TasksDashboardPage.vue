@@ -4,6 +4,8 @@
 // celles de tout le monde. Tant que des tâches tournent, les chiffres sont relus.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import ConsumptionTable, { type ConsumptionRow } from "@/components/ConsumptionTable.vue";
+import EmissionsNote from "@/components/EmissionsNote.vue";
 import TaskModal from "@/components/TaskModal.vue";
 import TasksNav from "@/components/TasksNav.vue";
 import TaskStatusBadge from "@/components/TaskStatusBadge.vue";
@@ -11,6 +13,7 @@ import { useAuth } from "@/composables/useAuth";
 import { type TaskStats, fetchTaskStats, formatDuration } from "@/composables/useTaskStats";
 import type { Task } from "@/composables/useTasks";
 import { formatAgo } from "@/utils/time";
+import { formatEmissions, formatEnergy, share } from "@/utils/units";
 
 const REFRESH_MS = 5000;
 const { isAdmin } = useAuth();
@@ -54,6 +57,31 @@ const busiest = computed(() => Math.max(1, ...(stats.value?.timeline.map((d) => 
 const bar = (count: number) => `${(count / busiest.value) * 100}%`;
 // Une étiquette sur trois à partir de 30 jours, pour que l'axe reste lisible.
 const showLabel = (index: number) => (stats.value?.days ?? 0) <= 14 || index % 7 === 0;
+
+// La consommation : les tâches terminées sont celles qui peuvent avoir une mesure.
+const finished = computed(() => (stats.value ? stats.value.byStatus.succeeded + stats.value.byStatus.failed : 0));
+const measuredShare = computed(() =>
+  stats.value && finished.value > 0 ? Math.round(share(stats.value.emissions.measured, finished.value)) : null,
+);
+const busiestCo2 = computed(() => Math.max(0, ...(stats.value?.timeline.map((d) => d.emissionsKg) ?? [0])));
+const co2Bar = (kg: number) => `${share(kg, busiestCo2.value)}%`;
+const taskRows = computed<ConsumptionRow[]>(() =>
+  (stats.value?.tasks ?? []).map((t) => ({
+    key: `${t.serviceId}/${t.taskName}`,
+    label: t.serviceName,
+    code: t.taskName,
+    total: t.total,
+    emissions: t.emissions,
+  })),
+);
+const serviceRows = computed<ConsumptionRow[]>(() =>
+  (stats.value?.services ?? []).map((s) => ({
+    key: s.serviceId,
+    label: s.serviceName,
+    total: s.total,
+    emissions: s.emissions,
+  })),
+);
 const dayLabel = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
 </script>
@@ -131,6 +159,90 @@ const dayLabel = (iso: string) =>
           <span class="dashboard__key dashboard__segment--ko" /> échouées
           <span class="dashboard__key dashboard__segment--other" /> en attente ou en cours
         </p>
+      </section>
+
+      <section class="fr-mb-4w" aria-labelledby="consumption-title">
+        <h2 id="consumption-title" class="fr-h5">Consommation</h2>
+        <p v-if="stats.emissions.measured === 0" class="fr-text-mention--grey">
+          Aucune tâche mesurée sur cette période : les workers doivent avoir l'extra
+          <code>carbon</code> du SDK.
+        </p>
+        <template v-else>
+          <div class="dashboard__tiles fr-mb-2w">
+            <div class="dashboard__tile">
+              <span class="dashboard__value">{{ formatEnergy(stats.emissions.energyKwh) }}</span>
+              <span class="dashboard__label">d'énergie, tâches mesurées seulement</span>
+            </div>
+            <div class="dashboard__tile">
+              <span class="dashboard__value">{{ formatEmissions(stats.emissions.emissionsKg) }}</span>
+              <span class="dashboard__label">émises, ordre de grandeur</span>
+            </div>
+            <div class="dashboard__tile">
+              <span class="dashboard__value">{{ measuredShare === null ? "—" : `${measuredShare} %` }}</span>
+              <span class="dashboard__label">
+                des tâches terminées sont mesurées ({{ stats.emissions.measured }} sur {{ finished }})
+              </span>
+            </div>
+            <div class="dashboard__tile">
+              <span class="dashboard__value">{{ formatEnergy(stats.emissions.averageEnergyKwh) }}</span>
+              <span class="dashboard__label">
+                par tâche en moyenne ({{ stats.emissions.estimated }} sur
+                {{ stats.emissions.measured }} estimées)
+              </span>
+            </div>
+          </div>
+
+          <h3 class="fr-h6">Émissions par jour</h3>
+          <ol class="dashboard__chart dashboard__chart--short" aria-label="Émissions de CO₂e par jour">
+            <li
+              v-for="(day, index) in stats.timeline"
+              :key="day.day"
+              class="dashboard__day"
+              :title="`${dayLabel(day.day)} : ${formatEmissions(day.emissionsKg)}, ${formatEnergy(day.energyKwh)}`"
+            >
+              <span class="dashboard__bar">
+                <span class="dashboard__segment dashboard__segment--co2" :style="{ height: co2Bar(day.emissionsKg) }" />
+              </span>
+              <span class="dashboard__axis">{{ showLabel(index) ? dayLabel(day.day) : "" }}</span>
+            </li>
+          </ol>
+          <details class="fr-text--sm fr-mb-2w">
+            <summary>Voir les valeurs jour par jour</summary>
+            <table class="dashboard__table">
+              <caption class="fr-sr-only">Énergie et émissions des tâches mesurées, par jour</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Jour</th>
+                  <th scope="col">Tâches</th>
+                  <th scope="col">Énergie</th>
+                  <th scope="col">Émissions</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="day in stats.timeline" :key="day.day">
+                  <th scope="row">{{ dayLabel(day.day) }}</th>
+                  <td>{{ day.total }}</td>
+                  <td>{{ formatEnergy(day.energyKwh) }}</td>
+                  <td>{{ formatEmissions(day.emissionsKg) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </details>
+
+          <h3 class="fr-h6">Les plus gourmandes, par tâche</h3>
+          <ConsumptionTable
+            :rows="taskRows"
+            first-column="Service · tâche"
+            caption="Consommation de chaque tâche de chaque service, de la plus gourmande à la moins gourmande"
+          />
+          <h3 class="fr-h6 fr-mt-3w">Par service</h3>
+          <ConsumptionTable
+            :rows="serviceRows"
+            first-column="Service"
+            caption="Consommation de chaque service, du plus gourmand au moins gourmand"
+          />
+        </template>
+        <EmissionsNote />
       </section>
 
       <section class="fr-mb-4w">
@@ -311,6 +423,14 @@ const dayLabel = (iso: string) =>
 
 .dashboard__segment--other {
   background: var(--background-flat-warning);
+}
+
+.dashboard__segment--co2 {
+  background: var(--background-flat-green-emeraude);
+}
+
+.dashboard__chart--short {
+  height: 8rem;
 }
 
 .dashboard__count,

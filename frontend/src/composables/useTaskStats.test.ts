@@ -1,6 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchTaskStats, formatDuration } from "./useTaskStats";
+import { fetchTaskStats, formatDuration, noEmissions } from "./useTaskStats";
+
+const rawEmissions = {
+  measured: 3,
+  estimated: 2,
+  energy_kwh: 0.0006,
+  emissions_kg: 0.00003,
+  cpu_energy_kwh: 0.0004,
+  ram_energy_kwh: 0.0002,
+  gpu_energy_kwh: 0,
+  average_energy_kwh: 0.0002,
+  average_emissions_kg: 0.00001,
+  average_cpu_utilisation_percent: 80,
+  p95_ram_peak_bytes: 1000,
+  max_ram_peak_bytes: 2000,
+};
 
 const raw = {
   days: 7,
@@ -9,7 +24,10 @@ const raw = {
   success_rate: 0.5,
   average_duration_seconds: 2.5,
   p95_duration_seconds: 4,
-  timeline: [{ day: "2026-12-04", total: 4, succeeded: 1, failed: 1 }],
+  emissions: rawEmissions,
+  timeline: [
+    { day: "2026-12-04", total: 4, succeeded: 1, failed: 1, energy_kwh: 0.0006, emissions_kg: 0.00003 },
+  ],
   services: [
     {
       service_id: "s1",
@@ -20,6 +38,7 @@ const raw = {
       failed: 1,
       average_duration_seconds: 2.5,
       p95_duration_seconds: 4,
+      emissions: rawEmissions,
     },
   ],
   tasks: [
@@ -36,6 +55,7 @@ const raw = {
       p95_duration_seconds: 4,
       max_duration_seconds: 5,
       last_used_at: "2026-12-04T10:00:00Z",
+      emissions: rawEmissions,
     },
   ],
   recent_failures: [
@@ -53,6 +73,21 @@ const raw = {
       finished_at: "2026-12-04T10:00:03Z",
     },
   ],
+};
+
+const expectedEmissions = {
+  measured: 3,
+  estimated: 2,
+  energyKwh: 0.0006,
+  emissionsKg: 0.00003,
+  cpuEnergyKwh: 0.0004,
+  ramEnergyKwh: 0.0002,
+  gpuEnergyKwh: 0,
+  averageEnergyKwh: 0.0002,
+  averageEmissionsKg: 0.00001,
+  averageCpuUtilisationPercent: 80,
+  p95RamPeakBytes: 1000,
+  maxRamPeakBytes: 2000,
 };
 
 describe("fetchTaskStats", () => {
@@ -82,8 +117,29 @@ describe("fetchTaskStats", () => {
       p95DurationSeconds: 4,
       maxDurationSeconds: 5,
       lastUsedAt: "2026-12-04T10:00:00Z",
+      emissions: expectedEmissions,
     });
     expect(stats.recentFailures[0]).toMatchObject({ id: "t1", error: "boom", taskName: "ocr" });
+  });
+
+  it("maps the consumption of the period, of each service, task and day", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(raw), { status: 200 })));
+
+    const stats = await fetchTaskStats(7, "mine");
+
+    expect(stats.emissions).toEqual(expectedEmissions);
+    expect(stats.services[0].emissions).toEqual(expectedEmissions);
+    expect(stats.timeline[0]).toMatchObject({ day: "2026-12-04", energyKwh: 0.0006, emissionsKg: 0.00003 });
+  });
+
+  it("keeps null for what was not measured, and has no consumption when the backend sends none", async () => {
+    const bare = { ...raw, emissions: undefined, services: [{ ...raw.services[0], emissions: undefined }] };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify(bare), { status: 200 })));
+
+    const stats = await fetchTaskStats(7, "mine");
+
+    expect(stats.emissions).toEqual(noEmissions());
+    expect(stats.services[0].emissions.averageEnergyKwh).toBeNull();
   });
 });
 

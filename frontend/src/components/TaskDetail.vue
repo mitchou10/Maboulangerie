@@ -5,6 +5,7 @@
 import { onBeforeUnmount, ref, watch } from "vue";
 
 import PaginationBar from "@/components/PaginationBar.vue";
+import TaskConsumption from "@/components/TaskConsumption.vue";
 import TaskStatusBadge from "@/components/TaskStatusBadge.vue";
 import {
   LOG_PAGE_SIZE,
@@ -93,6 +94,8 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR");
           <li v-if="detail.finishedAt">Terminée {{ formatAgo(detail.finishedAt) }}</li>
         </ul>
       </section>
+
+      <TaskConsumption :task="detail" />
 
       <section class="fr-mb-3w">
         <h2 class="fr-h6">Données</h2>

@@ -22,12 +22,35 @@ export interface Task {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  // Ce que le worker a mesuré (CodeCarbon) ; null quand il n'a rien mesuré : ce n'est pas zéro.
+  energyKwh: number | null;
+  emissionsKg: number | null;
+  // true : énergie modélisée (TDP × charge) ; false : lue sur un compteur ; null : on ne sait pas.
+  emissionsEstimated: boolean | null;
+}
+
+// La mesure complète d'une tâche (voir backend TaskEmissionsRead) : chaque champ vaut null quand le
+// worker ne l'a pas donné (pas de GPU, par exemple), et il faut alors le masquer, pas l'écrire 0.
+export interface TaskEmissions {
+  energyKwh: number;
+  emissionsKg: number;
+  durationSeconds: number | null;
+  cpuEnergyKwh: number | null;
+  ramEnergyKwh: number | null;
+  gpuEnergyKwh: number | null;
+  cpuUtilisationPercent: number | null;
+  ramPeakBytes: number | null;
+  estimated: boolean | null;
+  countryIsoCode: string | null;
 }
 
 export interface TaskDetail extends Task {
   input: Record<string, unknown> | null;
   params: Record<string, unknown> | null;
   output: unknown;
+  emissions: TaskEmissions | null;
+  // L'instance du worker qui l'a exécutée, quand elle est connue.
+  workerInstance: string | null;
 }
 
 export interface TaskLog {
@@ -56,6 +79,26 @@ function mapTask(raw: Raw): Task {
     createdAt: raw.created_at as string,
     startedAt: raw.started_at as string | null,
     finishedAt: raw.finished_at as string | null,
+    energyKwh: (raw.energy_kwh ?? null) as number | null,
+    emissionsKg: (raw.emissions_kg ?? null) as number | null,
+    emissionsEstimated: (raw.emissions_estimated ?? null) as boolean | null,
+  };
+}
+
+function mapEmissions(raw: Raw | null | undefined): TaskEmissions | null {
+  if (!raw) return null;
+  const n = (value: unknown) => (value ?? null) as number | null;
+  return {
+    energyKwh: raw.energy_kwh as number,
+    emissionsKg: raw.emissions_kg as number,
+    durationSeconds: n(raw.duration_seconds),
+    cpuEnergyKwh: n(raw.cpu_energy_kwh),
+    ramEnergyKwh: n(raw.ram_energy_kwh),
+    gpuEnergyKwh: n(raw.gpu_energy_kwh),
+    cpuUtilisationPercent: n(raw.cpu_utilisation_percent),
+    ramPeakBytes: n(raw.ram_peak_bytes),
+    estimated: (raw.estimated ?? null) as boolean | null,
+    countryIsoCode: (raw.country_iso_code ?? null) as string | null,
   };
 }
 
@@ -109,6 +152,8 @@ export function useTasks() {
       input: raw.input as Record<string, unknown> | null,
       params: raw.params as Record<string, unknown> | null,
       output: raw.output,
+      emissions: mapEmissions(raw.emissions as Raw | null),
+      workerInstance: (raw.worker_instance ?? null) as string | null,
     };
   };
 

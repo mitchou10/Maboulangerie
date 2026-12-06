@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/mitchou10/Maboulangerie/compare/v0.20.0...v0.21.0) (2026-12-06)
+
+
+### Features
+
+* **sdk:** measure the energy and the CO2 of each task, and tell the hardware ([77d124b](https://github.com/mitchou10/Maboulangerie/commit/77d124be41bd0837dae239f081b9f0a6e352c12b)), closes [#62](https://github.com/mitchou10/Maboulangerie/issues/62)
+
 ## [0.20.0](https://github.com/mitchou10/Maboulangerie/compare/v0.19.0...v0.20.0) (2026-12-06)
 
 

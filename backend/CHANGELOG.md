@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.7.0...backend-v0.7.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **ci:** allow the model checksums in gitleaks, and fix a flaky backend test ([928b763](https://github.com/mitchou10/Maboulangerie/commit/928b7636c3df9ab63ae842d92d4934709767d736))
+
 ## [0.7.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.6.0...backend-v0.7.0) (2026-12-06)
 
 

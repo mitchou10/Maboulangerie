@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.7.0...frontend-v0.8.0) (2026-12-09)
+
+
+### Features
+
+* **frontend:** add a tutorials page to add a worker and to use the tasks ([34deda8](https://github.com/mitchou10/Maboulangerie/commit/34deda88adeb111c3ffd842ced1fbd35b497cd64))
+
 ## [0.7.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.6.1...frontend-v0.7.0) (2026-12-09)
 
 

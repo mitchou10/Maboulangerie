@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.26.2](https://github.com/mitchou10/Maboulangerie/compare/v0.26.1...v0.26.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **chart:** read db-infos from the db-appuser Vault path ([7a68347](https://github.com/mitchou10/Maboulangerie/commit/7a683476a134a186fd166084f4410daca24baba1))
+* **chart:** run the migration after install and wait for postgres ([1fd2ff5](https://github.com/mitchou10/Maboulangerie/commit/1fd2ff5432c87e107544808ea873dab110530032))
+* **chart:** use a single ingress in the common values ([c09a352](https://github.com/mitchou10/Maboulangerie/commit/c09a352a6767ec77303f26200b5b3b29aa73fd0d))
+
 ## [0.26.1](https://github.com/mitchou10/Maboulangerie/compare/v0.26.0...v0.26.1) (2026-12-09)
 
 

@@ -194,6 +194,12 @@ redis:
     enabled: true
     existingSecret: "maboulangerie-redis"
     existingSecretPasswordKey: "REDIS_PASSWORD"
+  # Le quota du namespace (dso-quota) refuse tout conteneur sans requests/limits, init-containers
+  # compris : `redis-init` n'en a pas par défaut.
+  initContainer:
+    resources:
+      requests: {cpu: "25m", memory: "64Mi"}
+      limits: {cpu: "50m", memory: "128Mi"}
 
 # Workers : désactivés par défaut dans le chart, activés ici (sauf vlm, voir plus bas).
 # L'URL du backend est déjà préremplie par le chart. Les Secrets `maboulangerie-worker` (clé de
@@ -483,7 +489,7 @@ extraObjects:
                 tcpSocket: {port: s3}
               resources:
                 requests: {cpu: 100m, memory: 256Mi}
-                limits: {memory: 1Gi}
+                limits: {cpu: 500m, memory: 1Gi}
           volumes:
             - name: data
               persistentVolumeClaim:
@@ -539,3 +545,6 @@ extraObjects:
               envFrom:
                 - secretRef:
                     name: maboulangerie-s3
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {cpu: 100m, memory: 256Mi}

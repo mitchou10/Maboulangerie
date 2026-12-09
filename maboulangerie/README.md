@@ -10,8 +10,8 @@ Kubernetes: `>=1.25.0-0`
 
 | Repository | Name | Version |
 |------------|------|---------|
-| https://cloudnative-pg.github.io/charts | cnpg(cluster) | 0.8.1 |
-| oci://registry-1.docker.io/cloudpirates | redis(redis) | 0.27.9 |
+| https://cloudnative-pg.github.io/charts | cnpg(cluster) | 0.9.0 |
+| oci://registry-1.docker.io/cloudpirates | redis(redis) | 0.42.1 |
 Chart Helm de Maboulangerie : le **frontend**, le **backend**, le **worker OCR**, le **worker pages**, le **worker layout**, le **worker entities**, le **worker anonymiser**, le **worker spreadsheet**, le **worker tables**, le **worker vlm**, le **worker stt**, le **worker tts** le **worker corners** et le **worker prompt guard** (désactivés par défaut), avec Redis (broker des
 workers) en dépendance. Même structure que le chart `millefeuille` de dig-dig-doc : un bloc de values par composant
 (`frontend`, `backend`, `worker_ocr`, `worker_pages`, `worker_layout`, `worker_entities`, `worker_anonymiser`, `worker_spreadsheet`, `worker_tables`, `worker_vlm`, `worker_stt`, `worker_tts`, `worker_corners`, `worker_prompt_guard`), `jobs` pour la migration Alembic (hook `pre-install` / `pre-upgrade`), `global` pour ce qui

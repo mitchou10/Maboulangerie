@@ -10,6 +10,9 @@
 # Secrets : aucun secret en clair ici. Ils sont lus dans Vault par le Vault Secrets Operator
 # (objets VaultStaticSecret de `extraObjects`, en bas du fichier) :
 #   mount Vault = global.projectName, path = <ENVIRONMENT>/maboulangerie/<nom> (voir SECRETS.md).
+# Les Services s'appellent maboulangerie-backend / maboulangerie-frontend, quel que soit le nom de release.
+fullnameOverride: "maboulangerie"
+
 global:
   # Mount (KV v2) de Vault et préfixe du projet.
   projectName: "maboulangerie"
@@ -19,21 +22,39 @@ global:
   # Environnement : premier segment du path Vault (<ENVIRONMENT>/maboulangerie/<nom>).
   env:
     ENVIRONMENT: "dev"
-
-backend:
+  # Un seul Ingress pour toute l'application : `/api` (et `/mcp`) vont au backend, le reste au
+  # frontend. L'hôte réel et le `tls` sont dans le fichier d'environnement ; `whitelist` (liste de
+  # CIDR, fournie par ipwhitelist.yaml) restreint les adresses source, toutes si elle est vide.
   ingress:
     enabled: true
-    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/whitelist-source-range: '{{ .Values.whitelist | join "," | default "0.0.0.0/0" }}'
+      k8s.apisix.apache.org/allowlist-source-range: '{{ .Values.whitelist | join "," | default "0.0.0.0/0" }}'
+      # Pas de limite de taille de requête (envoi de documents), transmise au backend au fil de l'eau.
+      nginx.ingress.kubernetes.io/proxy-body-size: "0"
+      nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+      nginx.ingress.kubernetes.io/proxy-read-timeout: "600"
+      nginx.ingress.kubernetes.io/proxy-send-timeout: "600"
     hosts:
-      - name: "maboulangerie.example.com"
+      - name: "maboulangerie.example.org"
         paths:
-          - {path: "/api", pathType: "Prefix"}
-          - {path: "/mcp", pathType: "Prefix"}
-          - {path: "/health", pathType: "Prefix"}
-    tls:
-      - secretName: maboulangerie-tls
-        hosts:
-          - maboulangerie.example.com
+          - path: "/api"
+            pathType: "Prefix"
+            backend:
+              serviceName: "maboulangerie-backend"
+              portNumber: 80
+          - path: "/mcp"
+            pathType: "Prefix"
+            backend:
+              serviceName: "maboulangerie-backend"
+              portNumber: 80
+          - path: "/"
+            pathType: "Prefix"
+            backend:
+              serviceName: "maboulangerie-frontend"
+              portNumber: 80
+
+backend:
   envCm:
     # Adresse publique (URL externe) du backend, du frontend et de Keycloak.
     BACKEND_PUBLIC_URL: "https://maboulangerie.example.com"
@@ -117,22 +138,6 @@ jobs:
           requests:
             cpu: "100m"
             memory: "128Mi"
-
-# Exposition HTTP : un Ingress par composant, sur le même hôte (le Service du composant est
-# utilisé par défaut). Adapter className, hôte et TLS à votre cluster.
-frontend:
-  ingress:
-    enabled: true
-    className: "nginx"
-    hosts:
-      - name: "maboulangerie.example.com"
-        paths:
-          - path: "/"
-            pathType: "Prefix"
-    tls:
-      - secretName: maboulangerie-tls
-        hosts:
-          - maboulangerie.example.com
 
 # Postgres : cluster CloudNativePG embarqué (nécessite l'opérateur CNPG dans le cluster). Les
 # identifiants viennent de Vault (secrets `db-superuser` et `db-appuser`) ; DATABASE_URL est

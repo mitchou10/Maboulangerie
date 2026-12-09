@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.7.1...backend-v0.8.0) (2026-12-09)
+
+
+### Features
+
+* add a profile page with the roles and groups of the user ([1f416dc](https://github.com/mitchou10/Maboulangerie/commit/1f416dcd9f9328773da2874981e4b0b339c61b29))
+
 ## [0.7.1](https://github.com/mitchou10/Maboulangerie/compare/backend-v0.7.0...backend-v0.7.1) (2026-12-06)
 
 

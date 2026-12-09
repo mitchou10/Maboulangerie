@@ -29,7 +29,10 @@ describe("TutorialsPage", () => {
     // The endpoints of the protocol, so a worker can be written without the SDK.
     expect(text).toContain("/api/registry/register");
     expect(text).toContain("/api/registry/heartbeat");
-    expect(text).toContain("/api/registry/tasks/$TASK/start");
+    expect(text).toContain("/api/registry/tasks/$TASK/$1");
+    for (const step of ["start", "progress", "logs", "complete", "fail"]) {
+      expect(text).toContain(`call ${step} `);
+    }
     expect(text).toContain("/api/services/$SERVICE_ID/tasks/ocr");
     expect(text).toContain("maboulangerie.run");
   });

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.1](https://github.com/mitchou10/Maboulangerie/compare/v0.26.0...v0.26.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **chart:** read the common values secrets from Vault, like Muffin ([205cdaf](https://github.com/mitchou10/Maboulangerie/commit/205cdaf9e5796e0ea4df92d0f75e9671d4184c25))
+
 ## [0.26.0](https://github.com/mitchou10/Maboulangerie/compare/v0.25.0...v0.26.0) (2026-12-09)
 
 

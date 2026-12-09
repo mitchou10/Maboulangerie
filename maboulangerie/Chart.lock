@@ -1,9 +1,9 @@
 dependencies:
 - name: redis
   repository: oci://registry-1.docker.io/cloudpirates
-  version: 0.27.9
+  version: 0.42.1
 - name: cluster
   repository: https://cloudnative-pg.github.io/charts
-  version: 0.8.1
-digest: sha256:fa890ff2d403605340221e97974fb4aef2988aef400231d69bc8298e35174646
-generated: "2026-12-02T23:25:03.74458615+01:00"
+  version: 0.9.0
+digest: sha256:23af2265e1e5959edf9821d692039c9baa79773ccd9b7815b87d440261cfae67
+generated: "2026-12-09T21:41:49.586907165+01:00"

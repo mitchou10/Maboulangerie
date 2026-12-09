@@ -59,11 +59,64 @@ backend:
 # Le job de migration (alembic) a besoin de la base et des clés de chiffrement.
 jobs:
   migration:
+    # `pre-install` tournerait avant la création du cluster CNPG et des Secrets Vault : la migration
+    # ne pourrait jamais joindre Postgres (blocage jusqu'au timeout Helm). Elle tourne donc après la
+    # création des ressources (`post-install` / `post-upgrade`, comme Muffin), et attend Postgres.
+    hook:
+      enabled: true
+      types:
+        - "post-install"
+        - "post-upgrade"
+      weight: 0
+      deletePolicy: "before-hook-creation,hook-succeeded"
     envFrom:
       - secretRef:
           name: maboulangerie-backend
       - secretRef:
           name: maboulangerie-db-infos
+    # Une migration en échec est retentée 2 fois, une migration bloquée est arrêtée après 15 minutes.
+    backoffLimit: 2
+    activeDeadlineSeconds: 900
+    initContainers:
+      - name: wait-for-postgres
+        # Même image que la migration (ghcr, déjà tirée) : pas de dépendance à docker.io. Sonde le
+        # port TCP chaque seconde ; alembic échoue vite si Postgres n'est pas vraiment prêt.
+        image: "ghcr.io/mitchou10/maboulangerie/backend:{{ .Chart.AppVersion }}"
+        imagePullPolicy: "IfNotPresent"
+        command:
+          - "python"
+          - "-c"
+          - |-
+            import os,socket,time
+            from urllib.parse import urlsplit
+            u = urlsplit(os.environ['DATABASE_URL'])
+            print(f'Waiting for PostgreSQL at {u.hostname}:{u.port or 5432}', flush=True)
+            while True:
+                try:
+                    socket.create_connection((u.hostname, u.port or 5432), 2).close()
+                    break
+                except OSError:
+                    time.sleep(1)
+            print('PostgreSQL reachable', flush=True)
+        envFrom:
+          - secretRef:
+              name: maboulangerie-db-infos
+        securityContext:
+          runAsUser: 1000
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          seccompProfile:
+            type: "RuntimeDefault"
+        resources:
+          limits:
+            cpu: "100m"
+            memory: "128Mi"
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
 
 # Exposition HTTP : un Ingress par composant, sur le même hôte (le Service du composant est
 # utilisé par défaut). Adapter className, hôte et TLS à votre cluster.

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.26.0](https://github.com/mitchou10/Maboulangerie/compare/v0.25.0...v0.26.0) (2026-12-09)
+
+
+### Features
+
+* **chart:** enable the workers in the common values ([21dbb64](https://github.com/mitchou10/Maboulangerie/commit/21dbb64ab7be9455f41b19f94ade3b63d2d395f3))
+* **chart:** use RustFS for S3 and a password-protected Redis in the common values ([02f5c5f](https://github.com/mitchou10/Maboulangerie/commit/02f5c5f70b28fc645e14f058d1b21b11d04a035b))
+
 ## [0.25.0](https://github.com/mitchou10/Maboulangerie/compare/v0.24.0...v0.25.0) (2026-12-06)
 
 

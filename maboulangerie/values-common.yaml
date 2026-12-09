@@ -1,0 +1,73 @@
+# Values communes de base pour déployer Maboulangerie (frontend + backend + migration + Redis).
+# À copier/adapter par environnement, puis :
+#   helm upgrade --install maboulangerie . -n maboulangerie --create-namespace \
+#     -f values-common.yaml -f values-<env>.yaml
+#
+# Les valeurs par défaut du chart couvrent déjà le reste (images ghcr.io du projet au tag
+# appVersion, job de migration en hook pre-install/pre-upgrade, Redis standalone sans auth,
+# workers désactivés). Seul ce qui dépend de l'environnement est à renseigner ici.
+
+# Secrets : à NE PAS commiter en clair. Préférer `envFrom` + un Secret créé hors chart
+# (SealedSecret, External Secrets...). Générer les clés avec : openssl rand -base64 32
+backend:
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - name: "maboulangerie.example.com"
+        paths:
+          - {path: "/api", pathType: "Prefix"}
+          - {path: "/mcp", pathType: "Prefix"}
+          - {path: "/health", pathType: "Prefix"}
+    tls:
+      - secretName: maboulangerie-tls
+        hosts:
+          - maboulangerie.example.com
+  envCm:
+    # Adresse publique (URL externe) du backend, du frontend et de Keycloak.
+    BACKEND_PUBLIC_URL: "https://maboulangerie.example.com"
+    FRONTEND_URL: "https://maboulangerie.example.com"
+    KEYCLOAK_URL: "https://keycloak.example.com"
+    KEYCLOAK_REALM: "maboulangerie"
+    KEYCLOAK_CLIENT_ID: "maboulangerie-backend"
+    # Déjà positionnés par défaut dans le chart, rappelés ici pour visibilité.
+    REDIS_URL: "redis://maboulangerie-redis:6379/0"
+    CELERY_BROKER_URL: "redis://maboulangerie-redis:6379/0"
+    SESSION_COOKIE_SECURE: "true"
+  envFrom:
+    - secretRef:
+        # Secret à créer, avec les clés : DATABASE_URL (postgresql+asyncpg://...),
+        # ENCRYPTION_KEYS (ex. "k1:<base64 32 octets>"), EMAIL_INDEX_KEY, KEYCLOAK_CLIENT_SECRET.
+        name: maboulangerie-backend-secrets
+
+# Le job de migration (alembic) a besoin de la base et des clés de chiffrement.
+jobs:
+  migration:
+    envFrom:
+      - secretRef:
+          name: maboulangerie-backend-secrets
+
+# Exposition HTTP : un Ingress par composant, sur le même hôte (le Service du composant est
+# utilisé par défaut). Adapter className, hôte et TLS à votre cluster.
+frontend:
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - name: "maboulangerie.example.com"
+        paths:
+          - path: "/"
+            pathType: "Prefix"
+    tls:
+      - secretName: maboulangerie-tls
+        hosts:
+          - maboulangerie.example.com
+
+# Postgres : désactivé par défaut (fournir DATABASE_URL). Passer à true pour un cluster
+# CloudNativePG embarqué (nécessite l'opérateur CNPG installé dans le cluster).
+cnpg:
+  enabled: false
+
+# Redis (broker Celery + cache SSE) : embarqué, standalone, sans auth.
+redis:
+  enabled: true

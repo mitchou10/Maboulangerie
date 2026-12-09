@@ -7,8 +7,19 @@
 # appVersion, job de migration en hook pre-install/pre-upgrade, Redis standalone sans auth,
 # workers désactivés). Seul ce qui dépend de l'environnement est à renseigner ici.
 
-# Secrets : à NE PAS commiter en clair. Préférer `envFrom` + un Secret créé hors chart
-# (SealedSecret, External Secrets...). Générer les clés avec : openssl rand -base64 32
+# Secrets : aucun secret en clair ici. Ils sont lus dans Vault par le Vault Secrets Operator
+# (objets VaultStaticSecret de `extraObjects`, en bas du fichier) :
+#   mount Vault = global.projectName, path = <ENVIRONMENT>/maboulangerie/<nom> (voir SECRETS.md).
+global:
+  # Mount (KV v2) de Vault et préfixe du projet.
+  projectName: "maboulangerie"
+  # Projet des images : les repositories ci-dessous (mitchou10/maboulangerie/...) commencent déjà
+  # par lui, ils ne sont donc pas préfixés par projectName.
+  imageProject: "mitchou10"
+  # Environnement : premier segment du path Vault (<ENVIRONMENT>/maboulangerie/<nom>).
+  env:
+    ENVIRONMENT: "dev"
+
 backend:
   ingress:
     enabled: true
@@ -31,22 +42,28 @@ backend:
     KEYCLOAK_REALM: "maboulangerie"
     KEYCLOAK_CLIENT_ID: "maboulangerie-backend"
     SESSION_COOKIE_SECURE: "true"
-    # Redis a un mot de passe : ces URLs sont dans le Secret (voir ci-dessus), pas ici.
+    # Redis a un mot de passe : ces URLs viennent du Secret `maboulangerie-redis`, pas d'ici.
     REDIS_URL: null
     CELERY_BROKER_URL: null
   envFrom:
     - secretRef:
-        # Secret à créer, avec les clés : DATABASE_URL (postgresql+asyncpg://...),
-        # ENCRYPTION_KEYS (ex. "k1:<base64 32 octets>"), EMAIL_INDEX_KEY, KEYCLOAK_CLIENT_SECRET,
-        # REDIS_URL (redis://:<mdp>@maboulangerie-redis:6379/0) et CELERY_BROKER_URL (identique).
-        name: maboulangerie-backend-secrets
+        name: maboulangerie-backend
+    - secretRef:
+        name: maboulangerie-keycloak
+    - secretRef:
+        name: maboulangerie-redis
+    # En dernier : à noms égaux, le dernier gagne, donc ce DATABASE_URL calculé prime.
+    - secretRef:
+        name: maboulangerie-db-infos
 
 # Le job de migration (alembic) a besoin de la base et des clés de chiffrement.
 jobs:
   migration:
     envFrom:
       - secretRef:
-          name: maboulangerie-backend-secrets
+          name: maboulangerie-backend
+      - secretRef:
+          name: maboulangerie-db-infos
 
 # Exposition HTTP : un Ingress par composant, sur le même hôte (le Service du composant est
 # utilisé par défaut). Adapter className, hôte et TLS à votre cluster.
@@ -64,38 +81,79 @@ frontend:
         hosts:
           - maboulangerie.example.com
 
-# Postgres : désactivé par défaut (fournir DATABASE_URL). Passer à true pour un cluster
-# CloudNativePG embarqué (nécessite l'opérateur CNPG installé dans le cluster).
+# Postgres : cluster CloudNativePG embarqué (nécessite l'opérateur CNPG dans le cluster). Les
+# identifiants viennent de Vault (secrets `db-superuser` et `db-appuser`) ; DATABASE_URL est
+# construit dans le Secret `maboulangerie-db-infos`. Pour une base externe : `enabled: false`
+# et un `db-infos` dont le host change.
 cnpg:
-  enabled: false
+  enabled: true
+  fullnameOverride: "maboulangerie-pg-cluster"
+  mode: "standalone"
+  cluster:
+    imageName: "ghcr.io/cloudnative-pg/postgresql:17.7"
+    resources:
+      requests:
+        cpu: "250m"
+        memory: "512Mi"
+      limits:
+        cpu: "500m"
+        memory: "1Gi"
+    enableSuperuserAccess: true
+    superuserSecret: "maboulangerie-db-superuser"
+    initdb:
+      database: "maboulangerie"
+      owner: "maboulangerie"
+      secret:
+        name: "maboulangerie-db-appuser"
+    monitoring:
+      enabled: true
+  # Sauvegardes (barman) vers un S3 : identifiants dans Vault (secret `db-backups`, clés
+  # ACCESS_KEY_ID et ACCESS_SECRET_KEY). Ici le RustFS embarqué ; mieux vaut un S3 externe.
+  backups:
+    enabled: true
+    method: "barmanObjectStore"
+    provider: "s3"
+    endpointURL: "http://maboulangerie-rustfs:9000"
+    s3:
+      region: "us-east-1"
+      bucket: "maboulangerie"
+      path: "/pg-backups"
+    data:
+      compression: "gzip"
+      jobs: 2
+    wal:
+      compression: "gzip"
+      maxParallel: 2
+    secret:
+      create: false
+      name: "maboulangerie-db-backups"
 
-# Redis (broker Celery + cache SSE) : embarqué, standalone, avec mot de passe.
-# Secret `maboulangerie-redis` à créer, avec la clé `redis-password` (générer un mot de passe
-# sans caractère spécial pour l'URL : openssl rand -hex 24). Le même mot de passe doit figurer
-# dans les URLs des Secrets backend et workers.
+# Redis (broker Celery + cache SSE) : embarqué, standalone, avec mot de passe lu dans le Secret
+# `maboulangerie-redis` (clé REDIS_PASSWORD, voir extraObjects).
 redis:
   enabled: true
   auth:
     enabled: true
     existingSecret: "maboulangerie-redis"
-    existingSecretPasswordKey: "redis-password"
+    existingSecretPasswordKey: "REDIS_PASSWORD"
 
 # Workers : désactivés par défaut dans le chart, activés ici (sauf vlm, voir plus bas).
-# L'URL du backend est déjà préremplie par le chart. Il reste à fournir :
-#   - le Secret `maboulangerie-worker-secrets` avec MABOULANGERIE_API_KEY (clé de worker créée dans
-#     Administration > Clés de worker), CELERY_BROKER_URL (redis://:<mdp>@maboulangerie-redis:6379/0)
-#     et CELERY_RESULT_BACKEND (redis://:<mdp>@maboulangerie-redis:6379/1) ;
-#   - le Secret `maboulangerie-rustfs` (voir extraObjects plus bas) pour les workers qui lisent le S3.
+# L'URL du backend est déjà préremplie par le chart. Les Secrets `maboulangerie-worker` (clé de
+# worker), `maboulangerie-redis` (URLs Celery) et `maboulangerie-s3` (S3) viennent de Vault.
 # Les modèles sont dans les images : prévoir de la mémoire (prompt-guard ~1 Gi, voir resources).
 # Ne garder que les workers dont vous avez besoin.
 x-worker-secrets: &workerSecrets
   - secretRef:
-      name: maboulangerie-worker-secrets
+      name: maboulangerie-worker
+  - secretRef:
+      name: maboulangerie-redis
 x-worker-s3-secrets: &workerS3Secrets
   - secretRef:
-      name: maboulangerie-worker-secrets
+      name: maboulangerie-worker
   - secretRef:
-      name: maboulangerie-rustfs
+      name: maboulangerie-redis
+  - secretRef:
+      name: maboulangerie-s3
 x-worker-redis: &workerRedis
   CELERY_BROKER_URL: null
   CELERY_RESULT_BACKEND: null
@@ -152,7 +210,7 @@ worker_prompt_guard:
   envCm: *workerRedis
 
 # vlm : à activer une fois le modèle choisi (VLM_MODEL est obligatoire). Mettre OPENAI_API_KEY
-# dans `maboulangerie-worker-secrets`, et OPENAI_BASE_URL si ce n'est pas l'API d'OpenAI.
+# dans `maboulangerie-worker`, et OPENAI_BASE_URL si ce n'est pas l'API d'OpenAI.
 # worker_vlm:
 #   enabled: true
 #   envFrom: *workerS3Secrets
@@ -162,10 +220,149 @@ worker_prompt_guard:
 #     OPENAI_BASE_URL: ""
 
 # S3 : RustFS embarqué (stockage objet compatible S3), un seul pod avec un volume.
-# Secret `maboulangerie-rustfs` à créer, avec AWS_ACCESS_KEY_ID et AWS_SECRET_ACCESS_KEY (les
-# workers les lisent tels quels ; RustFS les reçoit en RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY).
+# Secret `maboulangerie-s3` (Vault) avec AWS_ACCESS_KEY_ID et AWS_SECRET_ACCESS_KEY (les workers
+# les lisent tels quels ; RustFS les reçoit en RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY).
 # Le Job crée le bucket après chaque install/upgrade. Console d'admin : port 9001 (non exposée).
 extraObjects:
+  vault-redis:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-redis
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "redis") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-redis
+        create: true
+        # Garde REDIS_PASSWORD (lu par le chart redis) et ajoute les URLs pour backend et workers :
+        # un seul path Vault sert aux deux. Mot de passe sans caractère réservé d'URL.
+        transformation:
+          templates:
+            REDIS_URL:
+              text: 'redis://:{{ "{{" }} get .Secrets "REDIS_PASSWORD" {{ "}}" }}@maboulangerie-redis:6379/0'
+            CELERY_BROKER_URL:
+              text: 'redis://:{{ "{{" }} get .Secrets "REDIS_PASSWORD" {{ "}}" }}@maboulangerie-redis:6379/0'
+            CELERY_RESULT_BACKEND:
+              text: 'redis://:{{ "{{" }} get .Secrets "REDIS_PASSWORD" {{ "}}" }}@maboulangerie-redis:6379/1'
+  vault-s3:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-s3
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "s3") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-s3
+        create: true
+  vault-backend:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-backend
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "backend") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-backend
+        create: true
+  vault-keycloak:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-keycloak
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "keycloak") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-keycloak
+        create: true
+  vault-worker:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-worker
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "worker") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-worker
+        create: true
+  vault-db-backups:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-db-backups
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "db-backups") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-db-backups
+        create: true
+  vault-db-superuser:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-db-superuser
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "db-superuser") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-db-superuser
+        create: true
+        # CNPG exige un Secret kubernetes.io/basic-auth (clés username et password).
+        type: kubernetes.io/basic-auth
+  vault-db-appuser:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-db-appuser
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "db-appuser") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-db-appuser
+        create: true
+        # CNPG exige un Secret kubernetes.io/basic-auth (clés username et password).
+        type: kubernetes.io/basic-auth
+  vault-db-infos:
+    apiVersion: secrets.hashicorp.com/v1beta1
+    kind: VaultStaticSecret
+    metadata:
+      name: maboulangerie-db-infos
+    spec:
+      vaultAuthRef: vault-auth
+      mount: '{{ .Values.global.projectName }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "db-infos") }}'
+      type: kv-v2
+      destination:
+        name: maboulangerie-db-infos
+        create: true
+        transformation:
+          excludes:
+          - ".*"
+          templates:
+            # Host = `cnpg.fullnameOverride`-rw ; port et base = `cnpg.cluster.initdb`. Driver
+            # `postgresql+asyncpg` (backend). Mot de passe sans caractère réservé d'URL.
+            DATABASE_URL:
+              text: 'postgresql+asyncpg://{{ "{{" }} get .Secrets "username" {{ "}}" }}:{{ "{{" }} get .Secrets "password" {{ "}}" }}@maboulangerie-pg-cluster-rw:5432/maboulangerie'
   rustfs-pvc:
     apiVersion: v1
     kind: PersistentVolumeClaim
@@ -261,4 +458,4 @@ extraObjects:
                 - {name: AWS_DEFAULT_REGION, value: us-east-1}
               envFrom:
                 - secretRef:
-                    name: maboulangerie-rustfs
+                    name: maboulangerie-s3

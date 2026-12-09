@@ -1,15 +1,18 @@
 <script setup lang="ts">
 // Barre latérale : navigation principale en haut, profil (façon MilleFeuille) en bas, avec un
-// menu qui s'ouvre au-dessus et propose l'administration globale aux seuls admins plateforme.
+// menu qui s'ouvre au-dessus : administration globale (admins plateforme seulement), à propos
+// (versions et état du backend) et déconnexion.
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
+import AboutModal from "@/components/AboutModal.vue";
 import { useAuth } from "@/composables/useAuth";
 
 const router = useRouter();
 const { userName, profile, isAdmin, logout } = useAuth();
 
 const menuOpen = ref(false);
+const aboutOpen = ref(false);
 const wrapper = ref<HTMLElement>();
 
 function toggleMenu() {
@@ -30,6 +33,11 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
 function goAdministration() {
   closeMenu();
   router.push({ name: "administration-groups" });
+}
+
+function openAbout() {
+  closeMenu();
+  aboutOpen.value = true;
 }
 
 async function onLogout() {
@@ -91,6 +99,11 @@ function initials(name: string): string {
           <span>Administration</span>
         </button>
 
+        <button type="button" class="app-sidebar__menu-item" role="menuitem" @click="openAbout">
+          <VIcon name="ri-information-line" aria-hidden="true" />
+          <span>À propos</span>
+        </button>
+
         <button
           type="button"
           class="app-sidebar__menu-item app-sidebar__menu-item--danger"
@@ -108,6 +121,8 @@ function initials(name: string): string {
         <VIcon :name="menuOpen ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" aria-hidden="true" />
       </button>
     </div>
+
+    <AboutModal :opened="aboutOpen" @close="aboutOpen = false" />
   </aside>
 </template>
 

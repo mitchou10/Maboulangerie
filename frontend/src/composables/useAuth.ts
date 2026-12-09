@@ -12,8 +12,13 @@ interface UserProfile {
   email: string;
   firstName: string;
   lastName: string;
+  // Roles of the Keycloak client (what the platform checks), then the realm-wide roles and the
+  // Keycloak groups, which only inform (profile page).
   roles: string[];
+  realmRoles: string[];
+  keycloakGroups: string[];
   isAdmin: boolean;
+  emailVerified: boolean;
 }
 
 const profile = ref<UserProfile | null>(null);
@@ -42,7 +47,11 @@ export function useAuth() {
         firstName: raw.first_name as string,
         lastName: raw.last_name as string,
         roles: raw.roles as string[],
+        // Absent from a session opened before these fields existed.
+        realmRoles: (raw.realm_roles as string[] | undefined) ?? [],
+        keycloakGroups: (raw.keycloak_groups as string[] | undefined) ?? [],
         isAdmin: raw.is_admin as boolean,
+        emailVerified: raw.email_verified === true,
       };
     } catch {
       profile.value = null;

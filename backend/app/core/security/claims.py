@@ -20,6 +20,32 @@ def decode_access_token(token: str) -> dict:
         return {}
 
 
+def enrich_claims(userinfo: dict, access_token_claims: dict) -> dict:
+    """Merge what Keycloak's userinfo does not return from the access token: the client roles
+    (``resource_access``), the realm roles (``realm_access``) and, when the client has a group
+    mapper, the groups. Userinfo wins for ``groups`` when it carries them."""
+    return {
+        **userinfo,
+        "resource_access": access_token_claims.get("resource_access", {}),
+        "realm_access": access_token_claims.get("realm_access", {}),
+        "groups": userinfo.get("groups") or access_token_claims.get("groups", []),
+    }
+
+
+# Roles Keycloak gives every user of a realm: noise on a profile page, not a permission anyone
+# granted.
+_DEFAULT_REALM_ROLES = {"offline_access", "uma_authorization"}
+
+
+def _realm_roles(claims: dict) -> list[str]:
+    roles = claims.get("realm_access", {}).get("roles", [])
+    return [
+        role
+        for role in roles
+        if role not in _DEFAULT_REALM_ROLES and not role.startswith("default-roles-")
+    ]
+
+
 def extract_identity(claims: dict, client_id: str) -> dict | None:
     """Map Keycloak userinfo/token claims to the internal identity shape.
 
@@ -39,4 +65,7 @@ def extract_identity(claims: dict, client_id: str) -> dict | None:
         "roles": roles,
         "is_admin": "admin" in roles or "realm-admin" in roles,
         "email_verified": claims.get("email_verified") is True,
+        # Realm-wide roles and the Keycloak groups (e.g. "/mirai/team"): shown on the profile page.
+        "realm_roles": _realm_roles(claims),
+        "keycloak_groups": [str(group) for group in claims.get("groups", [])],
     }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Barre latérale : navigation principale en haut, profil (façon MilleFeuille) en bas, avec un
-// menu qui s'ouvre au-dessus : administration globale (admins plateforme seulement), à propos
-// (versions et état du backend) et déconnexion.
+// menu qui s'ouvre au-dessus : profil, administration globale (admins plateforme seulement), à
+// propos (versions et état du backend) et déconnexion.
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 
@@ -29,6 +29,11 @@ function onDocumentClick(event: MouseEvent) {
 
 onMounted(() => document.addEventListener("click", onDocumentClick));
 onBeforeUnmount(() => document.removeEventListener("click", onDocumentClick));
+
+function goProfile() {
+  closeMenu();
+  router.push({ name: "profile" });
+}
 
 function goAdministration() {
   closeMenu();
@@ -87,6 +92,11 @@ function initials(name: string): string {
           <span class="app-sidebar__menu-name">{{ userName }}</span>
           <span v-if="profile?.email" class="app-sidebar__menu-email">{{ profile.email }}</span>
         </div>
+
+        <button type="button" class="app-sidebar__menu-item" role="menuitem" @click="goProfile">
+          <VIcon name="ri-user-line" aria-hidden="true" />
+          <span>Mon profil</span>
+        </button>
 
         <button
           v-if="isAdmin"

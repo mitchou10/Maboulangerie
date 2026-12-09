@@ -24,8 +24,7 @@ Path complet = `<projectName>/<ENVIRONMENT>/maboulangerie/<nom>` (ex. `maboulang
 | `worker` | `MABOULANGERIE_API_KEY` | clé `mbk_…` (Administration > Clés de worker) | `maboulangerie-worker` | les 11 workers |
 | `worker` | `OPENAI_API_KEY` | seulement si le worker `vlm` est activé | `maboulangerie-worker` | worker vlm |
 | `db-superuser` | `username`, `password` | superuser Postgres (ex. `postgres` + `openssl rand -hex 24`) | `maboulangerie-db-superuser` | CNPG |
-| `db-appuser` | `username`, `password` | propriétaire de la base (ex. `maboulangerie` + `openssl rand -hex 24`) | `maboulangerie-db-appuser` | CNPG |
-| `db-infos` | `username`, `password` | **mêmes valeurs que `db-appuser`** | `maboulangerie-db-infos` | construit `DATABASE_URL` |
+| `db-appuser` | `username`, `password` | propriétaire de la base (ex. `maboulangerie` + `openssl rand -hex 24`) | `maboulangerie-db-appuser` et `maboulangerie-db-infos` | CNPG, et construit `DATABASE_URL` |
 | `db-backups` | `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY` | accès au S3 des sauvegardes (RustFS : les valeurs de `s3`) | `maboulangerie-db-backups` | sauvegardes CNPG |
 
 Le Secret `maboulangerie-tls` (Ingress) vient plutôt de cert-manager que de Vault.
@@ -45,8 +44,8 @@ Elles ne sont pas stockées dans Vault : l'opérateur les calcule avec un templa
 
 - **Mots de passe** : les templates ne font pas d'encodage d'URL. Utiliser des mots de passe sans
   caractère spécial (`openssl rand -hex 24`).
-- **`db-infos`** : doit rester identique à `db-appuser` (même utilisateur et mot de passe), sinon le
-  backend ne se connecte pas.
+- **`db-infos`** : pas de path Vault propre. Le Secret `maboulangerie-db-infos` lit le path
+  `db-appuser`, donc l'utilisateur et le mot de passe ne sont stockés qu'une fois.
 - **Clé de worker** : elle ne peut être créée qu'une fois le backend déployé. Mettre une valeur
   provisoire au premier déploiement, puis la remplacer.
 - **`ENCRYPTION_KEYS`** : à sauvegarder. Sans elle, les e-mails chiffrés en base sont illisibles.

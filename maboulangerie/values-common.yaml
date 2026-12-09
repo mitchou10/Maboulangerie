@@ -403,7 +403,8 @@ extraObjects:
     spec:
       vaultAuthRef: vault-auth
       mount: '{{ .Values.global.projectName }}'
-      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "db-infos") }}'
+      path: '{{ include "helper.vaultSecretPath" (dict "root" . "secret" "db-appuser") }}'
+      # Même path Vault que `db-appuser` : l'utilisateur et le mot de passe ne sont stockés qu'une fois.
       type: kv-v2
       destination:
         name: maboulangerie-db-infos

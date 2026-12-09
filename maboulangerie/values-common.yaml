@@ -30,14 +30,15 @@ backend:
     KEYCLOAK_URL: "https://keycloak.example.com"
     KEYCLOAK_REALM: "maboulangerie"
     KEYCLOAK_CLIENT_ID: "maboulangerie-backend"
-    # Déjà positionnés par défaut dans le chart, rappelés ici pour visibilité.
-    REDIS_URL: "redis://maboulangerie-redis:6379/0"
-    CELERY_BROKER_URL: "redis://maboulangerie-redis:6379/0"
     SESSION_COOKIE_SECURE: "true"
+    # Redis a un mot de passe : ces URLs sont dans le Secret (voir ci-dessus), pas ici.
+    REDIS_URL: null
+    CELERY_BROKER_URL: null
   envFrom:
     - secretRef:
         # Secret à créer, avec les clés : DATABASE_URL (postgresql+asyncpg://...),
-        # ENCRYPTION_KEYS (ex. "k1:<base64 32 octets>"), EMAIL_INDEX_KEY, KEYCLOAK_CLIENT_SECRET.
+        # ENCRYPTION_KEYS (ex. "k1:<base64 32 octets>"), EMAIL_INDEX_KEY, KEYCLOAK_CLIENT_SECRET,
+        # REDIS_URL (redis://:<mdp>@maboulangerie-redis:6379/0) et CELERY_BROKER_URL (identique).
         name: maboulangerie-backend-secrets
 
 # Le job de migration (alembic) a besoin de la base et des clés de chiffrement.
@@ -68,76 +69,196 @@ frontend:
 cnpg:
   enabled: false
 
-# Redis (broker Celery + cache SSE) : embarqué, standalone, sans auth.
+# Redis (broker Celery + cache SSE) : embarqué, standalone, avec mot de passe.
+# Secret `maboulangerie-redis` à créer, avec la clé `redis-password` (générer un mot de passe
+# sans caractère spécial pour l'URL : openssl rand -hex 24). Le même mot de passe doit figurer
+# dans les URLs des Secrets backend et workers.
 redis:
   enabled: true
+  auth:
+    enabled: true
+    existingSecret: "maboulangerie-redis"
+    existingSecretPasswordKey: "redis-password"
 
 # Workers : désactivés par défaut dans le chart, activés ici (sauf vlm, voir plus bas).
-# Les URLs Redis / backend sont déjà préremplies par le chart. Il reste à fournir :
+# L'URL du backend est déjà préremplie par le chart. Il reste à fournir :
 #   - le Secret `maboulangerie-worker-secrets` avec MABOULANGERIE_API_KEY (clé de worker créée dans
-#     Administration > Clés de worker), et, pour ceux qui lisent le S3, AWS_ACCESS_KEY_ID et
-#     AWS_SECRET_ACCESS_KEY ;
-#   - l'endpoint S3 (S3_ENDPOINT_URL, vide pour AWS) et le bucket (S3_BUCKET), ci-dessous.
+#     Administration > Clés de worker), CELERY_BROKER_URL (redis://:<mdp>@maboulangerie-redis:6379/0)
+#     et CELERY_RESULT_BACKEND (redis://:<mdp>@maboulangerie-redis:6379/1) ;
+#   - le Secret `maboulangerie-rustfs` (voir extraObjects plus bas) pour les workers qui lisent le S3.
 # Les modèles sont dans les images : prévoir de la mémoire (prompt-guard ~1 Gi, voir resources).
 # Ne garder que les workers dont vous avez besoin.
 x-worker-secrets: &workerSecrets
   - secretRef:
       name: maboulangerie-worker-secrets
+x-worker-s3-secrets: &workerS3Secrets
+  - secretRef:
+      name: maboulangerie-worker-secrets
+  - secretRef:
+      name: maboulangerie-rustfs
+x-worker-redis: &workerRedis
+  CELERY_BROKER_URL: null
+  CELERY_RESULT_BACKEND: null
 x-worker-s3: &workerS3
+  <<: *workerRedis
   S3_BUCKET: "maboulangerie"
-  S3_ENDPOINT_URL: "https://s3.example.com"
+  S3_ENDPOINT_URL: "http://maboulangerie-rustfs:9000"
   AWS_REGION: "us-east-1"
 
 worker_ocr:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_pages:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_layout:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_anonymiser:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_spreadsheet:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_tables:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_stt:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_tts:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 worker_corners:
   enabled: true
-  envFrom: *workerSecrets
+  envFrom: *workerS3Secrets
   envCm: *workerS3
 # Sans S3 : seulement la clé de worker.
 worker_entities:
   enabled: true
   envFrom: *workerSecrets
+  envCm: *workerRedis
 worker_prompt_guard:
   enabled: true
   envFrom: *workerSecrets
+  envCm: *workerRedis
 
 # vlm : à activer une fois le modèle choisi (VLM_MODEL est obligatoire). Mettre OPENAI_API_KEY
-# dans le Secret des workers, et OPENAI_BASE_URL si ce n'est pas l'API d'OpenAI.
+# dans `maboulangerie-worker-secrets`, et OPENAI_BASE_URL si ce n'est pas l'API d'OpenAI.
 # worker_vlm:
 #   enabled: true
-#   envFrom: *workerSecrets
+#   envFrom: *workerS3Secrets
 #   envCm:
 #     <<: *workerS3
 #     VLM_MODEL: "gpt-4o"
 #     OPENAI_BASE_URL: ""
+
+# S3 : RustFS embarqué (stockage objet compatible S3), un seul pod avec un volume.
+# Secret `maboulangerie-rustfs` à créer, avec AWS_ACCESS_KEY_ID et AWS_SECRET_ACCESS_KEY (les
+# workers les lisent tels quels ; RustFS les reçoit en RUSTFS_ACCESS_KEY / RUSTFS_SECRET_KEY).
+# Le Job crée le bucket après chaque install/upgrade. Console d'admin : port 9001 (non exposée).
+extraObjects:
+  rustfs-pvc:
+    apiVersion: v1
+    kind: PersistentVolumeClaim
+    metadata:
+      name: maboulangerie-rustfs
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      resources:
+        requests:
+          storage: 20Gi
+  rustfs-deployment:
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: maboulangerie-rustfs
+    spec:
+      replicas: 1
+      strategy:
+        type: Recreate
+      selector:
+        matchLabels:
+          app.kubernetes.io/name: maboulangerie-rustfs
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: maboulangerie-rustfs
+        spec:
+          containers:
+            - name: rustfs
+              image: rustfs/rustfs:1.0.7
+              ports:
+                - {name: s3, containerPort: 9000}
+                - {name: console, containerPort: 9001}
+              env:
+                - {name: RUSTFS_VOLUMES, value: /data}
+                - {name: RUSTFS_ADDRESS, value: ":9000"}
+                - {name: RUSTFS_CONSOLE_ADDRESS, value: ":9001"}
+                - {name: RUSTFS_CONSOLE_ENABLE, value: "true"}
+                - name: RUSTFS_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef: {name: maboulangerie-rustfs, key: AWS_ACCESS_KEY_ID}
+                - name: RUSTFS_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef: {name: maboulangerie-rustfs, key: AWS_SECRET_ACCESS_KEY}
+              volumeMounts:
+                - {name: data, mountPath: /data}
+              readinessProbe:
+                tcpSocket: {port: s3}
+              resources:
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 1Gi}
+          volumes:
+            - name: data
+              persistentVolumeClaim:
+                claimName: maboulangerie-rustfs
+  rustfs-service:
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: maboulangerie-rustfs
+    spec:
+      selector:
+        app.kubernetes.io/name: maboulangerie-rustfs
+      ports:
+        - {name: s3, port: 9000, targetPort: s3}
+        - {name: console, port: 9001, targetPort: console}
+  rustfs-create-bucket:
+    apiVersion: batch/v1
+    kind: Job
+    metadata:
+      name: maboulangerie-rustfs-init
+      annotations:
+        helm.sh/hook: post-install,post-upgrade
+        helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    spec:
+      backoffLimit: 10
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: create-bucket
+              image: amazon/aws-cli:2.43.6
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  until aws s3api head-bucket --bucket "$S3_BUCKET" 2>/dev/null \
+                    || aws s3api create-bucket --bucket "$S3_BUCKET"; do
+                    echo "waiting for rustfs..."; sleep 2
+                  done
+              env:
+                - {name: S3_BUCKET, value: maboulangerie}
+                - {name: AWS_ENDPOINT_URL, value: "http://maboulangerie-rustfs:9000"}
+                - {name: AWS_DEFAULT_REGION, value: us-east-1}
+              envFrom:
+                - secretRef:
+                    name: maboulangerie-rustfs

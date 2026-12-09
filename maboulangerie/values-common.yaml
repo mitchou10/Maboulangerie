@@ -449,9 +449,20 @@ extraObjects:
           labels:
             app.kubernetes.io/name: maboulangerie-rustfs
         spec:
+          # PodSecurity "restricted" : l'image tourne en rustfs (UID 10001) ; fsGroup rend le volume
+          # inscriptible par cet utilisateur.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile: {type: RuntimeDefault}
           containers:
             - name: rustfs
               image: rustfs/rustfs:1.0.7
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: ["ALL"]}
               ports:
                 - {name: s3, containerPort: 9000}
                 - {name: console, containerPort: 9001}
@@ -462,10 +473,10 @@ extraObjects:
                 - {name: RUSTFS_CONSOLE_ENABLE, value: "true"}
                 - name: RUSTFS_ACCESS_KEY
                   valueFrom:
-                    secretKeyRef: {name: maboulangerie-rustfs, key: AWS_ACCESS_KEY_ID}
+                    secretKeyRef: {name: maboulangerie-s3, key: AWS_ACCESS_KEY_ID}
                 - name: RUSTFS_SECRET_KEY
                   valueFrom:
-                    secretKeyRef: {name: maboulangerie-rustfs, key: AWS_SECRET_ACCESS_KEY}
+                    secretKeyRef: {name: maboulangerie-s3, key: AWS_SECRET_ACCESS_KEY}
               volumeMounts:
                 - {name: data, mountPath: /data}
               readinessProbe:
@@ -501,9 +512,17 @@ extraObjects:
       template:
         spec:
           restartPolicy: OnFailure
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
           containers:
             - name: create-bucket
               image: amazon/aws-cli:2.43.6
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities: {drop: ["ALL"]}
               command: ["/bin/sh", "-c"]
               args:
                 - |
@@ -515,6 +534,8 @@ extraObjects:
                 - {name: S3_BUCKET, value: maboulangerie}
                 - {name: AWS_ENDPOINT_URL, value: "http://maboulangerie-rustfs:9000"}
                 - {name: AWS_DEFAULT_REGION, value: us-east-1}
+                # Utilisateur non root : pas de répertoire personnel inscriptible par défaut.
+                - {name: HOME, value: /tmp}
               envFrom:
                 - secretRef:
                     name: maboulangerie-s3

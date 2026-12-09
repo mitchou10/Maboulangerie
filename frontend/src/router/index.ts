@@ -43,6 +43,8 @@ export const router = createRouter({
       component: () => import("@/pages/ProfilePage.vue"),
       meta: { requiresAuth: true },
     },
+    // Sans connexion requise : un tutoriel doit pouvoir se lire avant d'avoir un compte.
+    { path: "/tutoriels", name: "tutorials", component: () => import("@/pages/TutorialsPage.vue") },
     {
       path: "/cles-api",
       name: "api-keys",

@@ -84,6 +84,10 @@ function initials(name: string): string {
         <VIcon name="ri-key-2-line" aria-hidden="true" />
         <span>Clés d'API</span>
       </RouterLink>
+      <RouterLink to="/tutoriels" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+        <VIcon name="ri-book-open-line" aria-hidden="true" />
+        <span>Tutoriels</span>
+      </RouterLink>
     </nav>
 
     <div ref="wrapper" class="app-sidebar__profile">

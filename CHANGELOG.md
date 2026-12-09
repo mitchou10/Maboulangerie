@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.28.0](https://github.com/mitchou10/Maboulangerie/compare/v0.27.0...v0.28.0) (2026-12-09)
+
+
+### Features
+
+* **frontend:** add a tutorials page to add a worker and to use the tasks ([34deda8](https://github.com/mitchou10/Maboulangerie/commit/34deda88adeb111c3ffd842ced1fbd35b497cd64))
+
+
+### Bug Fixes
+
+* **chart:** run rustfs under the restricted pod security and read its credentials from the s3 secret ([284d85f](https://github.com/mitchou10/Maboulangerie/commit/284d85f2bbf6e3b404cca2920657ffd6fca315c2))
+* **chart:** set resources on the redis init container and the rustfs pods for the namespace quota ([a422f37](https://github.com/mitchou10/Maboulangerie/commit/a422f37b526639a633919efd1d96a7115038d039))
+
 ## [0.27.0](https://github.com/mitchou10/Maboulangerie/compare/v0.26.3...v0.27.0) (2026-12-09)
 
 

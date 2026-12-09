@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.26.3](https://github.com/mitchou10/Maboulangerie/compare/v0.26.2...v0.26.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **frontend:** replace the footer with an about entry in the profile menu ([21d22d3](https://github.com/mitchou10/Maboulangerie/commit/21d22d30d88e053de62b9234463143e1165d49ed))
+
 ## [0.26.2](https://github.com/mitchou10/Maboulangerie/compare/v0.26.1...v0.26.2) (2026-12-09)
 
 

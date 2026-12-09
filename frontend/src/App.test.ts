@@ -21,9 +21,10 @@ describe("App", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders the footer with the app version", async () => {
+  it("renders the header without a footer", async () => {
     const wrapper = await mountApp();
     expect(wrapper.text()).toContain("Maboulangerie");
+    expect(wrapper.find("footer").exists()).toBe(false);
   });
 
   it("does not render the sidebar for an unauthenticated visitor", async () => {

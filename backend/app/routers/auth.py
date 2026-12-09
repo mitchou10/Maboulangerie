@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.config import KeycloakSettings
-from app.core.security.claims import decode_access_token, extract_identity
+from app.core.security.claims import decode_access_token, enrich_claims, extract_identity
 from app.core.security.factory import RequestContext, get_current_user
 from app.core.security.keycloak_client import keycloak_openid, session_store
 from app.core.security.session import PendingAuth
@@ -126,11 +126,10 @@ async def callback(code: str, state: str) -> RedirectResponse:
         )
         step = "userinfo"
         claims = _keycloak_openid.userinfo(token_response["access_token"])
-        # userinfo does not include resource_access (client roles), so we decode the JWT payload
-        # to enrich the claims with role information.
+        # userinfo does not include resource_access (client roles) nor realm_access, so we decode
+        # the JWT payload to enrich the claims with role information.
         step = "decode_access_token"
-        jwt_claims = decode_access_token(token_response["access_token"])
-        claims = {**claims, "resource_access": jwt_claims.get("resource_access", {})}
+        claims = enrich_claims(claims, decode_access_token(token_response["access_token"]))
     except Exception as error:
         logger.exception(
             "Keycloak callback failed at step '%s' (keycloak_url=%s, redirect_uri=%s)",

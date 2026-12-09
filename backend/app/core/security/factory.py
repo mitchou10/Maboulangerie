@@ -1,5 +1,5 @@
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Security, status
@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import KeycloakSettings
 from app.core.client_keys import context_from_client_key
 from app.core.registry import CLIENT_KEY_PREFIX
-from app.core.security.claims import decode_access_token, extract_identity
+from app.core.security.claims import decode_access_token, enrich_claims, extract_identity
 from app.core.security.keycloak_client import keycloak_openid, session_store
 from app.db import get_db
 
@@ -24,6 +24,10 @@ class RequestContext:
     first_name: str = ""
     last_name: str = ""
     email_verified: bool = False
+    # Realm-wide Keycloak roles and Keycloak groups, for the profile page (never used to
+    # authorize anything: `roles` and `is_admin` above are).
+    realm_roles: list[str] = field(default_factory=list)
+    keycloak_groups: list[str] = field(default_factory=list)
     # Set when the caller is a group's service account (an API key of that group).
     group_id: str | None = None
     # True when authenticated with an API key: such a caller can't manage keys.
@@ -54,10 +58,9 @@ class KeycloakToken:
             # userinfo, not introspect: introspection requires the caller to be in the token's
             # own audience, which a resource server usually isn't.
             claims = keycloak_openid.userinfo(token)
-            # userinfo does not include resource_access (client roles), so we decode the JWT
-            # payload to enrich the identity with role information.
-            jwt_claims = decode_access_token(token)
-            claims = {**claims, "resource_access": jwt_claims.get("resource_access", {})}
+            # userinfo does not include resource_access (client roles) nor realm_access, so we
+            # decode the JWT payload to enrich the identity with role information.
+            claims = enrich_claims(claims, decode_access_token(token))
         except Exception:
             return None
         return extract_identity(claims, self._keycloak_settings.KEYCLOAK_CLIENT_ID)

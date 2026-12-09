@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from app.core.security.claims import decode_access_token, extract_identity
+from app.core.security.claims import decode_access_token, enrich_claims, extract_identity
 from app.main import app
 
 client = TestClient(app)
@@ -27,6 +27,10 @@ def test_extract_identity_maps_client_roles() -> None:
         "family_name": "Boulanger",
         "email_verified": True,
         "resource_access": {"maboulangerie-backend": {"roles": ["admin"]}},
+        "realm_access": {
+            "roles": ["offline_access", "uma_authorization", "default-roles-mirai", "mirai-staff"]
+        },
+        "groups": ["/mirai/team"],
     }
     identity = extract_identity(claims, "maboulangerie-backend")
     assert identity == {
@@ -37,7 +41,34 @@ def test_extract_identity_maps_client_roles() -> None:
         "roles": ["admin"],
         "is_admin": True,
         "email_verified": True,
+        "realm_roles": ["mirai-staff"],
+        "keycloak_groups": ["/mirai/team"],
     }
+
+
+def test_enrich_claims_takes_roles_and_groups_from_the_access_token() -> None:
+    userinfo = {"sub": "u"}
+    token = {
+        "resource_access": {"c": {"roles": ["admin"]}},
+        "realm_access": {"roles": ["staff"]},
+        "groups": ["/g"],
+    }
+    assert enrich_claims(userinfo, token) == {
+        "sub": "u",
+        "resource_access": {"c": {"roles": ["admin"]}},
+        "realm_access": {"roles": ["staff"]},
+        "groups": ["/g"],
+    }
+    # Userinfo wins when it already carries the groups.
+    assert enrich_claims({"sub": "u", "groups": ["/from-userinfo"]}, token)["groups"] == [
+        "/from-userinfo"
+    ]
+
+
+def test_extract_identity_defaults_when_keycloak_sends_no_realm_roles_or_groups() -> None:
+    identity = extract_identity({"sub": "u"}, "maboulangerie-backend")
+    assert identity["realm_roles"] == []
+    assert identity["keycloak_groups"] == []
 
 
 def test_extract_identity_without_subject_returns_none() -> None:

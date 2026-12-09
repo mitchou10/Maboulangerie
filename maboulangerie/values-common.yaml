@@ -71,3 +71,73 @@ cnpg:
 # Redis (broker Celery + cache SSE) : embarqué, standalone, sans auth.
 redis:
   enabled: true
+
+# Workers : désactivés par défaut dans le chart, activés ici (sauf vlm, voir plus bas).
+# Les URLs Redis / backend sont déjà préremplies par le chart. Il reste à fournir :
+#   - le Secret `maboulangerie-worker-secrets` avec MABOULANGERIE_API_KEY (clé de worker créée dans
+#     Administration > Clés de worker), et, pour ceux qui lisent le S3, AWS_ACCESS_KEY_ID et
+#     AWS_SECRET_ACCESS_KEY ;
+#   - l'endpoint S3 (S3_ENDPOINT_URL, vide pour AWS) et le bucket (S3_BUCKET), ci-dessous.
+# Les modèles sont dans les images : prévoir de la mémoire (prompt-guard ~1 Gi, voir resources).
+# Ne garder que les workers dont vous avez besoin.
+x-worker-secrets: &workerSecrets
+  - secretRef:
+      name: maboulangerie-worker-secrets
+x-worker-s3: &workerS3
+  S3_BUCKET: "maboulangerie"
+  S3_ENDPOINT_URL: "https://s3.example.com"
+  AWS_REGION: "us-east-1"
+
+worker_ocr:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_pages:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_layout:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_anonymiser:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_spreadsheet:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_tables:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_stt:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_tts:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+worker_corners:
+  enabled: true
+  envFrom: *workerSecrets
+  envCm: *workerS3
+# Sans S3 : seulement la clé de worker.
+worker_entities:
+  enabled: true
+  envFrom: *workerSecrets
+worker_prompt_guard:
+  enabled: true
+  envFrom: *workerSecrets
+
+# vlm : à activer une fois le modèle choisi (VLM_MODEL est obligatoire). Mettre OPENAI_API_KEY
+# dans le Secret des workers, et OPENAI_BASE_URL si ce n'est pas l'API d'OpenAI.
+# worker_vlm:
+#   enabled: true
+#   envFrom: *workerSecrets
+#   envCm:
+#     <<: *workerS3
+#     VLM_MODEL: "gpt-4o"
+#     OPENAI_BASE_URL: ""

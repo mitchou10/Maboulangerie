@@ -65,27 +65,27 @@ function initials(name: string): string {
   <aside class="app-sidebar" aria-label="Barre latérale">
     <nav class="app-sidebar__nav" aria-label="Navigation principale">
       <RouterLink to="/" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
-        <VIcon name="ri-home-4-line" aria-hidden="true" />
+        <span class="fr-icon-home-4-line" aria-hidden="true" />
         <span>Accueil</span>
       </RouterLink>
       <RouterLink to="/groupes" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
-        <VIcon name="ri-group-line" aria-hidden="true" />
+        <span class="fr-icon-team-line" aria-hidden="true" />
         <span>Groupes</span>
       </RouterLink>
       <RouterLink to="/services" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
-        <VIcon name="ri-server-line" aria-hidden="true" />
+        <span class="fr-icon-server-line" aria-hidden="true" />
         <span>Services</span>
       </RouterLink>
       <RouterLink to="/taches/tableau-de-bord" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
-        <VIcon name="ri-list-check-2" aria-hidden="true" />
+        <span class="fr-icon-list-check" aria-hidden="true" />
         <span>Tâches</span>
       </RouterLink>
       <RouterLink to="/cles-api" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
-        <VIcon name="ri-key-2-line" aria-hidden="true" />
+        <span class="fr-icon-lock-line" aria-hidden="true" />
         <span>Clés d'API</span>
       </RouterLink>
       <RouterLink to="/tutoriels" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
-        <VIcon name="ri-book-open-line" aria-hidden="true" />
+        <span class="fr-icon-book-2-line" aria-hidden="true" />
         <span>Tutoriels</span>
       </RouterLink>
     </nav>
@@ -98,7 +98,7 @@ function initials(name: string): string {
         </div>
 
         <button type="button" class="app-sidebar__menu-item" role="menuitem" @click="goProfile">
-          <VIcon name="ri-user-line" aria-hidden="true" />
+          <span class="fr-icon-user-line" aria-hidden="true" />
           <span>Mon profil</span>
         </button>
 
@@ -109,12 +109,12 @@ function initials(name: string): string {
           role="menuitem"
           @click="goAdministration"
         >
-          <VIcon name="ri-shield-user-line" aria-hidden="true" />
+          <span class="fr-icon-admin-line" aria-hidden="true" />
           <span>Administration</span>
         </button>
 
         <button type="button" class="app-sidebar__menu-item" role="menuitem" @click="openAbout">
-          <VIcon name="ri-information-line" aria-hidden="true" />
+          <span class="fr-icon-information-line" aria-hidden="true" />
           <span>À propos</span>
         </button>
 
@@ -124,7 +124,7 @@ function initials(name: string): string {
           role="menuitem"
           @click="onLogout"
         >
-          <VIcon name="ri-logout-box-r-line" aria-hidden="true" />
+          <span class="fr-icon-logout-box-r-line" aria-hidden="true" />
           <span>Se déconnecter</span>
         </button>
       </div>
@@ -132,7 +132,7 @@ function initials(name: string): string {
       <button type="button" class="app-sidebar__trigger" :aria-expanded="menuOpen" @click="toggleMenu">
         <span class="app-sidebar__avatar" aria-hidden="true">{{ initials(userName) }}</span>
         <span class="app-sidebar__name">{{ userName }}</span>
-        <VIcon :name="menuOpen ? 'ri-arrow-up-s-line' : 'ri-arrow-down-s-line'" aria-hidden="true" />
+        <span :class="menuOpen ? 'fr-icon-arrow-up-s-line' : 'fr-icon-arrow-down-s-line'" aria-hidden="true" />
       </button>
     </div>
 

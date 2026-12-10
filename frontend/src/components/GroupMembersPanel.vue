@@ -124,7 +124,7 @@ onMounted(load);
               :aria-expanded="editingId === member.id"
               @click="toggleEdit(member.id)"
             >
-              <VIcon name="ri-speed-line" aria-hidden="true" />
+              <span class="fr-icon-timer-line" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -132,7 +132,7 @@ onMounted(load);
               :aria-label="`Retirer ${member.email} du groupe`"
               @click="onRemoveMember(member.id)"
             >
-              <VIcon name="ri-delete-bin-line" aria-hidden="true" />
+              <span class="fr-icon-delete-bin-line" aria-hidden="true" />
             </button>
           </div>
           <div v-if="editingId === member.id" class="group-members__limit">

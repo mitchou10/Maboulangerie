@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.8.0...frontend-v0.8.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* **frontend:** show icons offline with DSFR icons and align the header logo to the left ([d96b433](https://github.com/mitchou10/Maboulangerie/commit/d96b433c3f8dfe93c6424f46b560d9d2bb2d2b70))
+
 ## [0.8.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.7.0...frontend-v0.8.0) (2026-12-09)
 
 

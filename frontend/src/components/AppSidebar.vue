@@ -11,6 +11,28 @@ import { useAuth } from "@/composables/useAuth";
 const router = useRouter();
 const { userName, profile, isAdmin, logout } = useAuth();
 
+const STORAGE_KEY = "sidebar-collapsed";
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const collapsed = ref(readCollapsed());
+
+function toggleCollapsed() {
+  collapsed.value = !collapsed.value;
+  closeMenu();
+  try {
+    localStorage.setItem(STORAGE_KEY, collapsed.value ? "1" : "0");
+  } catch {
+    // Storage unavailable (private mode): the state just isn't remembered.
+  }
+}
+
 const menuOpen = ref(false);
 const aboutOpen = ref(false);
 const wrapper = ref<HTMLElement>();
@@ -62,31 +84,41 @@ function initials(name: string): string {
 </script>
 
 <template>
-  <aside class="app-sidebar" aria-label="Barre latérale">
+  <aside class="app-sidebar" :class="{ 'app-sidebar--collapsed': collapsed }" aria-label="Barre latérale">
+    <button
+      type="button"
+      class="app-sidebar__collapse"
+      :aria-label="collapsed ? 'Déplier la barre latérale' : 'Replier la barre latérale'"
+      :aria-expanded="!collapsed"
+      :title="collapsed ? 'Déplier' : 'Replier'"
+      @click="toggleCollapsed"
+    >
+      <span :class="collapsed ? 'fr-icon-arrow-right-s-line' : 'fr-icon-arrow-left-s-line'" aria-hidden="true" />
+    </button>
     <nav class="app-sidebar__nav" aria-label="Navigation principale">
-      <RouterLink to="/" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/" title="Accueil" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <span class="fr-icon-home-4-line" aria-hidden="true" />
-        <span>Accueil</span>
+        <span class="app-sidebar__label">Accueil</span>
       </RouterLink>
-      <RouterLink to="/groupes" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/groupes" title="Groupes" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <span class="fr-icon-team-line" aria-hidden="true" />
-        <span>Groupes</span>
+        <span class="app-sidebar__label">Groupes</span>
       </RouterLink>
-      <RouterLink to="/services" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/services" title="Services" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <span class="fr-icon-server-line" aria-hidden="true" />
-        <span>Services</span>
+        <span class="app-sidebar__label">Services</span>
       </RouterLink>
-      <RouterLink to="/taches/tableau-de-bord" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/taches/tableau-de-bord" title="Tâches" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <span class="fr-icon-list-check" aria-hidden="true" />
-        <span>Tâches</span>
+        <span class="app-sidebar__label">Tâches</span>
       </RouterLink>
-      <RouterLink to="/cles-api" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/cles-api" title="Clés d'API" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <span class="fr-icon-lock-line" aria-hidden="true" />
-        <span>Clés d'API</span>
+        <span class="app-sidebar__label">Clés d'API</span>
       </RouterLink>
-      <RouterLink to="/tutoriels" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
+      <RouterLink to="/tutoriels" title="Tutoriels" class="app-sidebar__nav-item" active-class="app-sidebar__nav-item--active">
         <span class="fr-icon-book-2-line" aria-hidden="true" />
-        <span>Tutoriels</span>
+        <span class="app-sidebar__label">Tutoriels</span>
       </RouterLink>
     </nav>
 
@@ -131,7 +163,7 @@ function initials(name: string): string {
 
       <button type="button" class="app-sidebar__trigger" :aria-expanded="menuOpen" @click="toggleMenu">
         <span class="app-sidebar__avatar" aria-hidden="true">{{ initials(userName) }}</span>
-        <span class="app-sidebar__name">{{ userName }}</span>
+        <span class="app-sidebar__name app-sidebar__label">{{ userName }}</span>
         <span :class="menuOpen ? 'fr-icon-arrow-up-s-line' : 'fr-icon-arrow-down-s-line'" aria-hidden="true" />
       </button>
     </div>
@@ -150,6 +182,52 @@ function initials(name: string): string {
   background: var(--background-alt-grey);
   border-right: 1px solid var(--border-default-grey);
   box-sizing: border-box;
+}
+
+.app-sidebar--collapsed {
+  width: 64px;
+}
+
+.app-sidebar--collapsed .app-sidebar__label,
+.app-sidebar--collapsed .app-sidebar__trigger > span:last-child {
+  display: none;
+}
+
+.app-sidebar--collapsed .app-sidebar__nav-item,
+.app-sidebar--collapsed .app-sidebar__trigger {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+/* Replié, le menu du profil déborde de la barre : il garde une largeur lisible. */
+.app-sidebar--collapsed .app-sidebar__menu {
+  right: auto;
+  min-width: 14rem;
+}
+
+.app-sidebar__collapse {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-mention-grey);
+  cursor: pointer;
+}
+
+.app-sidebar__collapse:hover {
+  background: var(--background-alt-grey-hover);
+}
+
+.app-sidebar--collapsed .app-sidebar__collapse {
+  align-self: center;
 }
 
 .app-sidebar__nav {

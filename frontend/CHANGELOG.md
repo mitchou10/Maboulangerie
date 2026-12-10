@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.8.1...frontend-v0.9.0) (2026-12-10)
+
+
+### Features
+
+* **frontend:** make the sidebar collapsible ([c060918](https://github.com/mitchou10/Maboulangerie/commit/c060918e91c9b15feb8a511322ca1fb36b27872e))
+
 ## [0.8.1](https://github.com/mitchou10/Maboulangerie/compare/frontend-v0.8.0...frontend-v0.8.1) (2026-12-10)
 
 

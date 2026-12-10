@@ -38,3 +38,13 @@ const { isAuthenticated, loading } = useAuth();
   min-width: 0;
 }
 </style>
+
+<style>
+/* Layout pleine largeur (barre latérale) : le header n'est plus centré dans le conteneur DSFR,
+   le logo République Française se colle à gauche de l'écran. */
+.fr-header > .fr-header__body > .fr-container {
+  max-width: none;
+  margin-left: 0;
+  margin-right: 0;
+}
+</style>

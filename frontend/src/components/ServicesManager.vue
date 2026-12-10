@@ -59,7 +59,7 @@ async function onDeleted() {
 <template>
   <div class="services-manager">
     <div class="services-manager__toolbar">
-      <RouterLink :to="{ name: 'administration-keys' }" class="fr-link fr-icon-key-line fr-link--icon-left">
+      <RouterLink :to="{ name: 'administration-keys' }" class="fr-link fr-icon-lock-line fr-link--icon-left">
         Gérer les clés de worker
       </RouterLink>
     </div>

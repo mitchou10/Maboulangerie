@@ -178,6 +178,7 @@ function onInstancesRefreshed() {
           <template v-if="openedTask">
             <DsfrButton
               label="Retour aux tâches du service"
+              icon="fr-icon-arrow-left-line"
               tertiary
               size="sm"
               class="fr-mb-2w"

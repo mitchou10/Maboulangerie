@@ -3,7 +3,7 @@
 # Built from the repository root (not worker/stt): the worker depends on ../../sdk. The same layout
 # as the repository (/src/worker/stt next to /src/sdk) is kept in both stages, so that uv finds the
 # SDK and the venv's absolute paths stay valid once copied to the runtime image.
-FROM python:3.14-slim AS builder
+FROM python:3.15-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 COPY sdk /src/sdk
 WORKDIR /src/worker/stt
@@ -18,7 +18,7 @@ ENV XDG_CACHE_HOME=/cache CACTUS_TELEMETRY=0
 RUN .venv/bin/python -c "import numpy, cactus; cactus.transcribe(numpy.zeros(16000, dtype='float32'))" \
  && chmod -R a+rX /cache
 
-FROM python:3.14-slim AS runtime
+FROM python:3.15-slim AS runtime
 RUN python -m pip uninstall -y pip
 RUN useradd --create-home --uid 1000 maboulangerie
 WORKDIR /src/worker/stt

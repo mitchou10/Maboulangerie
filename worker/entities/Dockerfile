@@ -4,7 +4,7 @@
 # layout as the repository (/src/worker/entities next to /src/sdk) is kept in both stages, so that uv
 # finds the SDK and the venv's absolute paths stay valid once copied to the runtime image.
 # Python 3.12: the version GLiNER2 is tested on, and the one the CI runs.
-FROM python:3.12-slim AS builder
+FROM python:3.15-slim AS builder
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 # Where the model is kept (Hugging Face cache): copied as it is to the runtime image.
 ENV HF_HOME=/models/hf
@@ -22,7 +22,7 @@ from app.entities import get_engine; \
 result = get_engine().extract_entities('Facture du 12 mars 2026.', {'date': 'Une date'}); \
 assert result['entities']['date'] == ['12 mars 2026'], result"
 
-FROM python:3.12-slim AS runtime
+FROM python:3.15-slim AS runtime
 RUN python -m pip uninstall -y pip
 RUN useradd --create-home --uid 1000 maboulangerie
 WORKDIR /src/worker/entities

@@ -112,7 +112,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=45" },
     { name = "email-validator", specifier = ">=2.2.0" },
     { name = "fastapi", specifier = ">=0.165.0" },
-    { name = "fastapi-redis-sdk", specifier = "==0.10.0b1" },
+    { name = "fastapi-redis-sdk", specifier = "==0.10.0" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "mcp", specifier = ">=2.2.0" },
@@ -660,7 +660,7 @@ wheels = [
 
 [[package]]
 name = "fastapi-redis-sdk"
-version = "0.10.0b1"
+version = "0.10.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -669,9 +669,9 @@ dependencies = [
     { name = "pydantic-settings" },
     { name = "redis" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fe/5c/5abb350f6c5ee205313210b755f0e8989e692916868313099578b69a2a08/fastapi_redis_sdk-0.10.0b1.tar.gz", hash = "sha256:4066f4da561e73495c5894908c90c82e68f264bd10f0432f787702b185d7d4c5", size = 119152, upload-time = "2026-10-30T14:28:36.913Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/14/ef/46a0e5ad432665ce91f35bdd98e76e8a02ff481a1dd9af881accc17f5a4d/fastapi_redis_sdk-0.10.0.tar.gz", hash = "sha256:3da5475565d6543d8dd97d7cdc7c6528b952df035c90591b2a6219028533fec1", size = 146747, upload-time = "2026-12-17T15:17:35.439Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bd/fa/e024ed391cbc004bbf905a8ee420cf1e7a894c800a40e0bcb511bfe41fbd/fastapi_redis_sdk-0.10.0b1-py3-none-any.whl", hash = "sha256:adbf20c158bee5a10af3f9c3bc94da07fdd166ed03687b3f4897f7439fa316cb", size = 127639, upload-time = "2026-10-30T14:28:35.182Z" },
+    { url = "https://files.pythonhosted.org/packages/48/1b/ee4a2c267db3bcf2f90c8a2671c8015f7c1149726e3945d629d675888aee/fastapi_redis_sdk-0.10.0-py3-none-any.whl", hash = "sha256:c2097cb0cdf97cade41593fda7452caf88165824e10291266b0c2a919d16d462", size = 159516, upload-time = "2026-12-17T15:17:34.383Z" },
 ]
 
 [[package]]

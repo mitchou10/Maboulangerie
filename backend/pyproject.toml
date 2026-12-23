@@ -15,7 +15,7 @@ dependencies = [
     "alembic>=1.16.0",
     "cryptography>=45",
     "email-validator>=2.2.0",
-    "fastapi-redis-sdk==0.10.0b1",
+    "fastapi-redis-sdk==0.10.0",
     "jsonschema>=4.26.0",
     "celery[redis]>=5.4",
     # The MCP server (app/mcp), which calls the API of this application in the process.
